@@ -71,7 +71,7 @@ export const usePlannerStore = create<RealPlannerStore>((set, get) => {
     restoreSnapshot: async (snapshotId: string) => {
       const target = get().snapshots.find((s) => s.id === snapshotId);
       if (!target) return false;
-      const validation = validateBackupJSON(target.payload);
+      const validation = validateBackupJSON(target.payload, { maxBytes: null });
       if (!validation.valid || !validation.data) return false;
 
       set({ saveState: "saving" });

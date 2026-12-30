@@ -1,4 +1,4 @@
-const CACHE_NAME = "flow-state-cache-v1";
+const CACHE_NAME = "flow-state-cache-v2";
 const CORE_ASSETS = [
   "/",
   "/app",
@@ -7,6 +7,12 @@ const CORE_ASSETS = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];
+
+function isCacheableResponse(res) {
+  if (!res || !res.ok) return false;
+  const cacheControl = res.headers.get("cache-control") || "";
+  return !/(?:^|,\s*)(?:no-store|private)\b/i.test(cacheControl);
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -38,7 +44,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok && !res.headers.has("set-cookie")) {
+          if (isCacheableResponse(res)) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
           }
@@ -57,7 +63,7 @@ self.addEventListener("fetch", (event) => {
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req)
         .then((res) => {
-          if (res && res.status === 200) {
+          if (isCacheableResponse(res)) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
           }

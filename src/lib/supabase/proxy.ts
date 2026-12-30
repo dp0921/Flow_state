@@ -16,12 +16,17 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  let wroteSessionCookies = false;
+
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet, headers) {
+        if (cookiesToSet.length > 0) {
+          wroteSessionCookies = true;
+        }
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         supabaseResponse = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>
@@ -38,6 +43,11 @@ export async function updateSession(request: NextRequest) {
     await supabase.auth.getClaims();
   } catch {
     // Offline PWA requests must continue seamlessly when Supabase is unreachable.
+  }
+
+  if (wroteSessionCookies) {
+    // Expose a script-visible signal so the service worker skips caching session-mutating responses.
+    supabaseResponse.headers.set("Cache-Control", "private, no-store");
   }
 
   return supabaseResponse;

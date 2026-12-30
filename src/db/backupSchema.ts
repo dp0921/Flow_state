@@ -10,6 +10,11 @@ export interface BackupValidationResult {
   error?: string;
 }
 
+export interface ValidateBackupOptions {
+  /** Maximum allowed UTF-8 byte length; pass null for trusted local snapshots. */
+  maxBytes?: number | null;
+}
+
 function isObject(v: unknown): v is Record<string, unknown> {
   return (
     typeof v === "object" &&
@@ -22,9 +27,18 @@ function isObject(v: unknown): v is Record<string, unknown> {
 /**
  * Strictly validate an imported backup JSON string before overwriting Dexie data.
  */
-export function validateBackupJSON(rawText: string): BackupValidationResult {
-  if (rawText.length > MAX_BACKUP_BYTES) {
-    return { valid: false, error: "Backup file exceeds 5 MB safety limit." };
+export function validateBackupJSON(
+  rawText: string,
+  options: ValidateBackupOptions = {}
+): BackupValidationResult {
+  const maxBytes =
+    options.maxBytes === undefined ? MAX_BACKUP_BYTES : options.maxBytes;
+
+  if (maxBytes !== null) {
+    const byteLength = new TextEncoder().encode(rawText).byteLength;
+    if (byteLength > maxBytes) {
+      return { valid: false, error: "Backup file exceeds 5 MB safety limit." };
+    }
   }
 
   let parsed: unknown;
