@@ -1,0 +1,102 @@
+"use client";
+
+import { useState } from "react";
+import { addMonths, format } from "date-fns";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { parseLocalDateKey, toLocalDateKey } from "@/lib/date";
+import { useActivePlanner } from "@/store/PlannerContext";
+import { MonthView } from "@/components/calendar/MonthView";
+import { WeekView } from "@/components/calendar/WeekView";
+
+interface CalendarViewProps {
+  onQuickAddTask: (date: string) => void;
+}
+
+export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
+  const planner = useActivePlanner();
+  const [mode, setMode] = useState<"week" | "month">("week");
+
+  const anchor = parseLocalDateKey(planner.selectedDate);
+  const monthLabel = format(anchor, "MMMM yyyy");
+
+  const shiftMonth = (delta: number) => {
+    const next = addMonths(anchor, delta);
+    planner.setSelectedDate(toLocalDateKey(next));
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => shiftMonth(-1)}
+            aria-label="Previous month"
+            className="rounded-xl border border-[var(--border-subtle)] bg-white/5 p-1.5 text-[var(--text-secondary)] hover:bg-white/10"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <h2 className="font-heading min-w-[140px] text-center text-2xl text-[var(--text-primary)]">
+            {monthLabel}
+          </h2>
+          <button
+            type="button"
+            onClick={() => shiftMonth(1)}
+            aria-label="Next month"
+            className="rounded-xl border border-[var(--border-subtle)] bg-white/5 p-1.5 text-[var(--text-secondary)] hover:bg-white/10"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div
+          className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"
+          role="group"
+          aria-label="Calendar view mode"
+        >
+          <button
+            type="button"
+            onClick={() => setMode("week")}
+            aria-pressed={mode === "week"}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              mode === "week"
+                ? "bg-[var(--accent-primary)] text-white"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            Week
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("month")}
+            aria-pressed={mode === "month"}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              mode === "month"
+                ? "bg-[var(--accent-primary)] text-white"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            Month
+          </button>
+        </div>
+      </div>
+
+      {mode === "week" ? (
+        <WeekView
+          selectedDate={planner.selectedDate}
+          tasks={planner.tasks}
+          onSelectDate={planner.setSelectedDate}
+          onToggleTask={planner.toggleTask}
+          onDeleteTask={planner.deleteTask}
+          onQuickAdd={onQuickAddTask}
+        />
+      ) : (
+        <MonthView
+          selectedDate={planner.selectedDate}
+          tasks={planner.tasks}
+          onSelectDate={planner.setSelectedDate}
+        />
+      )}
+    </div>
+  );
+}

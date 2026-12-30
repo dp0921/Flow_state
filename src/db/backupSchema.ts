@@ -1,0 +1,98 @@
+import { PlannerDataPayload, ThemeId } from "@/types/planner";
+
+const VALID_THEMES: ThemeId[] = ["midnight", "forest", "lavender", "rose"];
+const VALID_CURRENCIES = ["₹", "$", "€", "£"];
+
+export interface BackupValidationResult {
+  valid: boolean;
+  data?: PlannerDataPayload;
+  error?: string;
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Strictly validate an imported backup JSON string before overwriting Dexie data.
+ */
+export function validateBackupJSON(rawText: string): BackupValidationResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return { valid: false, error: "File is not valid JSON." };
+  }
+
+  if (!isObject(parsed)) {
+    return { valid: false, error: "Backup root must be a JSON object." };
+  }
+
+  const requiredArrays = [
+    "habits",
+    "habitLogs",
+    "tasks",
+    "goals",
+    "visionBoard",
+    "wellnessDays",
+    "journalEntries",
+    "books",
+    "transactions",
+  ] as const;
+
+  for (const key of requiredArrays) {
+    if (!Array.isArray(parsed[key])) {
+      return { valid: false, error: `Missing or invalid "${key}" array.` };
+    }
+  }
+
+  if (!isObject(parsed.settings)) {
+    return { valid: false, error: 'Missing or invalid "settings" object.' };
+  }
+
+  const s = parsed.settings;
+  if (typeof s.name !== "string" || typeof s.dailyWaterGoal !== "number" || typeof s.monthlyBudget !== "number") {
+    return { valid: false, error: "Settings contain invalid name, water goal, or budget." };
+  }
+
+  if (!VALID_THEMES.includes(s.theme as ThemeId)) {
+    return { valid: false, error: "Settings contain an unsupported theme." };
+  }
+
+  if (!VALID_CURRENCIES.includes(String(s.currencySymbol))) {
+    return { valid: false, error: "Settings contain an unsupported currency symbol." };
+  }
+
+  // Validate transactions amounts are finite numbers
+  for (const tx of parsed.transactions as unknown[]) {
+    if (!isObject(tx) || typeof tx.amount !== "number" || !Number.isFinite(tx.amount)) {
+      return { valid: false, error: "One or more transactions have invalid amounts." };
+    }
+  }
+
+  const normalized: PlannerDataPayload = {
+    version: typeof parsed.version === "number" ? parsed.version : 1,
+    habits: parsed.habits as PlannerDataPayload["habits"],
+    habitLogs: parsed.habitLogs as PlannerDataPayload["habitLogs"],
+    tasks: parsed.tasks as PlannerDataPayload["tasks"],
+    goals: parsed.goals as PlannerDataPayload["goals"],
+    visionBoard: parsed.visionBoard as PlannerDataPayload["visionBoard"],
+    wellnessDays: parsed.wellnessDays as PlannerDataPayload["wellnessDays"],
+    journalEntries: parsed.journalEntries as PlannerDataPayload["journalEntries"],
+    books: parsed.books as PlannerDataPayload["books"],
+    transactions: parsed.transactions as PlannerDataPayload["transactions"],
+    projects: Array.isArray(parsed.projects)
+      ? (parsed.projects as PlannerDataPayload["projects"])
+      : [],
+    settings: {
+      name: s.name,
+      dailyWaterGoal: s.dailyWaterGoal,
+      currencySymbol: s.currencySymbol as PlannerDataPayload["settings"]["currencySymbol"],
+      waterUnit: s.waterUnit === "oz" ? "oz" : "ml",
+      monthlyBudget: s.monthlyBudget,
+      theme: s.theme as ThemeId,
+    },
+  };
+
+  return { valid: true, data: normalized };
+}

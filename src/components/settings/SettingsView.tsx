@@ -1,0 +1,511 @@
+"use client";
+
+import { useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  Cloud,
+  Download,
+  History,
+  Mail,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { APP_NAME, THEMES } from "@/config/app";
+import { validateBackupJSON } from "@/db/backupSchema";
+import { toLocalDateKey } from "@/lib/date";
+import { useCloudSync } from "@/store/CloudSyncContext";
+import { extractPayload } from "@/store/createPlannerSlice";
+import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
+import { usePlannerStore } from "@/store/usePlannerStore";
+import { CurrencySymbol, PlannerDataPayload, WaterUnit } from "@/types/planner";
+
+const CURRENCIES: CurrencySymbol[] = ["₹", "$", "€", "£"];
+
+export function SettingsView() {
+  const planner = useActivePlanner();
+  const { isDemoMode } = usePlannerMode();
+  const {
+    user,
+    syncStatus,
+    lastSyncedAt,
+    pendingConflict,
+    summaryPrefs,
+    setCloudModalOpen,
+    setSummaryModalOpen,
+  } = useCloudSync();
+  const createSnapshotNow = usePlannerStore((s) => s.createSnapshotNow);
+  const restoreSnapshot = usePlannerStore((s) => s.restoreSnapshot);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [nameInput, setNameInput] = useState(planner.settings.name);
+  const [waterGoalInput, setWaterGoalInput] = useState(
+    String(planner.settings.dailyWaterGoal)
+  );
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<PlannerDataPayload | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
+  const showToast = (msg: string) => {
+    setSavedNotice(msg);
+    window.setTimeout(() => setSavedNotice(null), 2800);
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    planner.updateSettings({
+      name: nameInput.trim() || "Friend",
+      dailyWaterGoal: Math.max(1, Math.min(20, Number(waterGoalInput) || 8)),
+    });
+    showToast("Preferences saved ✓");
+  };
+
+  const handleExport = () => {
+    const payload = extractPayload(planner);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${APP_NAME}-backup-${toLocalDateKey(new Date())}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Backup exported ✓");
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setImportError(null);
+    const text = await file.text();
+    const res = validateBackupJSON(text);
+    if (!res.valid || !res.data) {
+      setImportError(res.error ?? "Invalid backup JSON.");
+      return;
+    }
+    setPendingImport(res.data);
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
+      {/* Account Status Banner */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+        <div>
+          <h2 className="font-heading text-2xl text-[var(--text-primary)]">
+            Account & Storage
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            {isDemoMode
+              ? "Demo Mode (In-memory sandbox)"
+              : user
+              ? `Signed in as ${user.email} · ${
+                  pendingConflict
+                    ? "Cloud backup differs — choose copy"
+                    : syncStatus === "syncing"
+                    ? "Syncing to Supabase…"
+                    : syncStatus === "error"
+                    ? "Sync issue — check Cloud Sync"
+                    : lastSyncedAt
+                    ? `Cloud synced (${new Date(lastSyncedAt).toLocaleTimeString()})`
+                    : "Cloud sync ready"
+                }`
+              : "Guest (Offline only · Stored locally in IndexedDB)"}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {savedNotice && (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--status-success)]/40 bg-[var(--status-success)]/15 px-3 py-1.5 text-xs font-medium text-[var(--status-success)]"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {savedNotice}
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSummaryModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10"
+          >
+            <Mail className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
+            <span>
+              Email summary{summaryPrefs.enabled ? ` · ${summaryPrefs.frequency}` : ""}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCloudModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+          >
+            <Cloud className="h-3.5 w-3.5" />
+            <span>{user ? "Cloud sync" : "Sign in with Email"}</span>
+          </button>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Left: Make it yours */}
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-6">
+          <h3 className="font-heading mb-4 text-2xl text-[var(--text-primary)]">
+            Make it yours
+          </h3>
+
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            <div>
+              <label
+                htmlFor="settings-name"
+                className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Your name
+              </label>
+              <input
+                id="settings-name"
+                type="text"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="settings-water-goal"
+                  className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Daily glasses
+                </label>
+                <input
+                  id="settings-water-goal"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={waterGoalInput}
+                  onChange={(e) => setWaterGoalInput(e.target.value)}
+                  className="tabular-nums w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="settings-currency"
+                  className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Currency
+                </label>
+                <select
+                  id="settings-currency"
+                  value={planner.settings.currencySymbol}
+                  onChange={(e) =>
+                    planner.updateSettings({
+                      currencySymbol: e.target.value as CurrencySymbol,
+                    })
+                  }
+                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="settings-water-unit"
+                  className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Water unit
+                </label>
+                <select
+                  id="settings-water-unit"
+                  value={planner.settings.waterUnit}
+                  onChange={(e) =>
+                    planner.updateSettings({
+                      waterUnit: e.target.value as WaterUnit,
+                    })
+                  }
+                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                >
+                  <option value="ml">ml</option>
+                  <option value="oz">oz</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+            >
+              Save changes
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
+            <span className="mb-2.5 block text-xs font-semibold text-[var(--text-secondary)]">
+              Colour themes
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {THEMES.map((t) => {
+                const selected = planner.settings.theme === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => planner.updateSettings({ theme: t.id })}
+                    aria-pressed={selected}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${
+                      selected
+                        ? "border-[var(--accent-soft)] bg-white/10 text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-white/[0.03] text-[var(--text-secondary)] hover:bg-white/5"
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: t.dotColor }}
+                    />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Right: Your data + Automatic Snapshots */}
+        <div className="space-y-4 lg:col-span-6">
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+            <h3 className="font-heading text-2xl text-[var(--text-primary)]">
+              Your data
+            </h3>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Keep a local copy of your planner. Export your data for safe
+              keeping or restore from a JSON backup.
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleExport}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export backup
+              </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Restore from backup
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportFile}
+                className="hidden"
+                aria-label="Import JSON backup"
+              />
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-3">
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Clear sample data
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  planner.restoreSampleData();
+                  showToast("Sample data restored ✓");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-white/10"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restore sample data
+              </button>
+            </div>
+
+            {importError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+              >
+                {importError}
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-heading text-2xl text-[var(--text-primary)]">
+                  Automatic Snapshots
+                </h3>
+                <p className="tabular-nums text-xs text-[var(--text-muted)]">
+                  {planner.snapshots.length} / 10 rolling snapshots stored
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isDemoMode}
+                onClick={async () => {
+                  await createSnapshotNow();
+                  showToast("Snapshot saved ✓");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10 disabled:opacity-40"
+              >
+                <History className="h-3.5 w-3.5" />
+                Create snapshot now
+              </button>
+            </div>
+
+            <ul className="max-h-48 space-y-2 overflow-y-auto pr-1">
+              {planner.snapshots.map((snap) => (
+                <li
+                  key={snap.id}
+                  className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+                >
+                  <div>
+                    <p className="font-medium text-[var(--text-primary)]">
+                      {new Date(snap.createdAt).toLocaleString()}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {snap.summary}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isDemoMode}
+                    onClick={async () => {
+                      const ok = await restoreSnapshot(snap.id);
+                      if (ok) showToast("Snapshot restored ✓");
+                    }}
+                    className="rounded-lg border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-white/10 disabled:opacity-40"
+                  >
+                    Restore
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      {/* Confirm JSON Import Modal */}
+      {pendingImport && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-confirm-import"
+        >
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            onClick={() => setPendingImport(null)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-6 shadow-2xl">
+            <div className="flex items-center gap-2 text-amber-300">
+              <AlertTriangle className="h-5 w-5" />
+              <h2
+                id="settings-confirm-import"
+                className="font-heading text-2xl text-[var(--text-primary)]"
+              >
+                Confirm backup restore
+              </h2>
+            </div>
+            <p className="mt-2 text-xs text-[var(--text-secondary)]">
+              Backup validated ({pendingImport.habits.length} habits,{" "}
+              {pendingImport.tasks.length} tasks). Restoring will overwrite your
+              current planner data.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingImport(null)}
+                className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  planner.replaceAllData(pendingImport);
+                  setPendingImport(null);
+                  showToast("Backup restored ✓");
+                }}
+                className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white"
+              >
+                Overwrite & restore
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Clear Sample Data Modal */}
+      {confirmClearOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-confirm-clear"
+        >
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+            onClick={() => setConfirmClearOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-6 shadow-2xl">
+            <h2
+              id="settings-confirm-clear"
+              className="font-heading text-2xl text-[var(--text-primary)]"
+            >
+              Clear sample data?
+            </h2>
+            <p className="mt-2 text-xs text-[var(--text-secondary)]">
+              This clears all sample habits, tasks, goals, journal entries,
+              books, projects, and transactions.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(false)}
+                className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  planner.clearSampleData();
+                  setConfirmClearOpen(false);
+                  showToast("Sample data cleared ✓");
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+              >
+                Clear data
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
