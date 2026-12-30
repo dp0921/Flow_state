@@ -3,13 +3,32 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
+const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
+  "email",
+  "signup",
+  "recovery",
+  "invite",
+  "email_change",
+  "magiclink",
+]);
+
+function noStoreRedirect(url: URL) {
+  const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 /**
  * Handles email confirmation & magic-link token_hash exchanges cleanly.
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
+  const rawType = searchParams.get("type");
+  const type =
+    rawType && ALLOWED_OTP_TYPES.has(rawType as EmailOtpType)
+      ? (rawType as EmailOtpType)
+      : null;
 
   const redirectTo = request.nextUrl.clone();
   redirectTo.pathname = "/app";
@@ -17,7 +36,7 @@ export async function GET(request: NextRequest) {
   redirectTo.searchParams.delete("type");
 
   if (!isSupabaseConfigured()) {
-    return NextResponse.redirect(redirectTo);
+    return noStoreRedirect(redirectTo);
   }
 
   if (tokenHash && type) {
@@ -29,7 +48,7 @@ export async function GET(request: NextRequest) {
       });
 
       if (!error) {
-        return NextResponse.redirect(redirectTo);
+        return noStoreRedirect(redirectTo);
       }
     } catch {
       // Fall through to error flag below
@@ -37,5 +56,5 @@ export async function GET(request: NextRequest) {
   }
 
   redirectTo.searchParams.set("authError", "confirmation_failed");
-  return NextResponse.redirect(redirectTo);
+  return noStoreRedirect(redirectTo);
 }

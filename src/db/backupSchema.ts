@@ -2,6 +2,7 @@ import { PlannerDataPayload, ThemeId } from "@/types/planner";
 
 const VALID_THEMES: ThemeId[] = ["midnight", "forest", "lavender", "rose"];
 const VALID_CURRENCIES = ["₹", "$", "€", "£"];
+const MAX_BACKUP_BYTES = 5 * 1024 * 1024; // 5 MB safety limit
 
 export interface BackupValidationResult {
   valid: boolean;
@@ -10,13 +11,22 @@ export interface BackupValidationResult {
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    !Array.isArray(v) &&
+    !Object.prototype.hasOwnProperty.call(v, "__proto__")
+  );
 }
 
 /**
  * Strictly validate an imported backup JSON string before overwriting Dexie data.
  */
 export function validateBackupJSON(rawText: string): BackupValidationResult {
+  if (rawText.length > MAX_BACKUP_BYTES) {
+    return { valid: false, error: "Backup file exceeds 5 MB safety limit." };
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
@@ -43,6 +53,9 @@ export function validateBackupJSON(rawText: string): BackupValidationResult {
   for (const key of requiredArrays) {
     if (!Array.isArray(parsed[key])) {
       return { valid: false, error: `Missing or invalid "${key}" array.` };
+    }
+    if (!(parsed[key] as unknown[]).every((item) => isObject(item))) {
+      return { valid: false, error: `Entries inside "${key}" must be objects.` };
     }
   }
 
