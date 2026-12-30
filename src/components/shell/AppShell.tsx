@@ -21,6 +21,7 @@ import { YearReviewView } from "@/components/review/YearReviewView";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { CloudSyncModal } from "@/components/settings/CloudSyncModal";
 import { EmailSummaryModal } from "@/components/settings/EmailSummaryModal";
+import { SampleDataOnboardingModal } from "@/components/settings/SampleDataOnboardingModal";
 
 export function AppShell() {
   const [activeRoute, setActiveRoute] = useState<NavRouteId>("overview");
@@ -159,6 +160,7 @@ export function AppShell() {
 
       <CloudSyncModal />
       <EmailSummaryModal />
+      <SampleDataOnboardingModal />
     </div>
   );
 }

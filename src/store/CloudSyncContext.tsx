@@ -44,6 +44,9 @@ interface CloudSyncContextValue {
   setCloudModalOpen: (open: boolean) => void;
   summaryModalOpen: boolean;
   setSummaryModalOpen: (open: boolean) => void;
+  sampleOnboardingOpen: boolean;
+  pendingConfirmationEmail: string | null;
+  dismissSampleOnboarding: () => void;
   signInWithPassword: (
     email: string,
     password: string
@@ -62,6 +65,7 @@ interface CloudSyncContextValue {
 }
 
 const LOCAL_SUMMARY_KEY = "flow_state_summary_prefs_v1";
+const PENDING_ONBOARDING_EMAIL_KEY = "flow_state_pending_onboarding_email_v1";
 
 const CloudSyncContext = createContext<CloudSyncContextValue | null>(null);
 
@@ -102,9 +106,42 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
   );
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [sampleOnboardingOpen, setSampleOnboardingOpen] = useState(false);
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<
+    string | null
+  >(null);
 
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const applyingRemoteRef = useRef(false);
+
+  const clearPendingOnboardingMarker = useCallback(() => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(PENDING_ONBOARDING_EMAIL_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setPendingConfirmationEmail(null);
+  }, []);
+
+  const dismissSampleOnboarding = useCallback(() => {
+    setSampleOnboardingOpen(false);
+    clearPendingOnboardingMarker();
+  }, [clearPendingOnboardingMarker]);
+
+  const checkPendingOnboardingForEmail = useCallback((userEmail: string) => {
+    if (typeof window === "undefined") return;
+    try {
+      const pending = window.localStorage.getItem(PENDING_ONBOARDING_EMAIL_KEY);
+      if (pending && pending === userEmail.trim().toLowerCase()) {
+        setPendingConfirmationEmail(null);
+        setSampleOnboardingOpen(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   // Initialize local summary preferences on client mount
   useEffect(() => {
@@ -194,6 +231,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
             email: data.user.email ?? "Signed-in user",
           };
           setUser(info);
+          checkPendingOnboardingForEmail(info.email);
           void hydrateCloudForUser(info.id);
         } else {
           setUser(null);
@@ -217,6 +255,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
           email: session.user.email ?? "Signed-in user",
         };
         setUser(info);
+        checkPendingOnboardingForEmail(info.email);
         void hydrateCloudForUser(info.id);
       } else {
         setUser(null);
@@ -231,7 +270,11 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [hydrateCloudForUser, isConfigured]);
+  }, [
+    checkPendingOnboardingForEmail,
+    hydrateCloudForUser,
+    isConfigured,
+  ]);
 
   const pushLocalToCloud = useCallback(async (): Promise<boolean> => {
     if (!user || isDemoMode) return false;
@@ -325,17 +368,35 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) {
       return { ok: false, error: "Supabase environment variables are missing." };
     }
+    const cleanEmail = email.trim();
     const emailRedirectTo =
       typeof window !== "undefined"
         ? `${window.location.origin}/auth/confirm`
         : undefined;
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: cleanEmail,
       password,
       options: emailRedirectTo ? { emailRedirectTo } : undefined,
     });
     if (error) return { ok: false, error: error.message };
     const needsConfirmation = Boolean(data.user && !data.session);
+    if (needsConfirmation) {
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            PENDING_ONBOARDING_EMAIL_KEY,
+            cleanEmail.toLowerCase()
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      setPendingConfirmationEmail(cleanEmail);
+    } else {
+      clearPendingOnboardingMarker();
+    }
+    setCloudModalOpen(false);
+    setSampleOnboardingOpen(true);
     return { ok: true, needsConfirmation };
   };
 
@@ -409,6 +470,9 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         setCloudModalOpen,
         summaryModalOpen,
         setSummaryModalOpen,
+        sampleOnboardingOpen,
+        pendingConfirmationEmail,
+        dismissSampleOnboarding,
         signInWithPassword,
         signUpWithPassword,
         sendMagicLink,
