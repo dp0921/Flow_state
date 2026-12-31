@@ -1,7 +1,16 @@
+import { DEFAULT_CATEGORY_COLORS, LanguageCode } from "@/config/app";
 import { PlannerDataPayload, ThemeId } from "@/types/planner";
 
-const VALID_THEMES: ThemeId[] = ["midnight", "forest", "lavender", "rose"];
+const VALID_THEMES: ThemeId[] = [
+  "midnight",
+  "forest",
+  "lavender",
+  "rose",
+  "paper",
+  "charcoal",
+];
 const VALID_CURRENCIES = ["₹", "$", "€", "£"];
+const VALID_LANGUAGES: LanguageCode[] = ["en", "hi", "es"];
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024; // 5 MB safety limit
 
 export interface BackupValidationResult {
@@ -22,6 +31,11 @@ function isObject(v: unknown): v is Record<string, unknown> {
     !Array.isArray(v) &&
     !Object.prototype.hasOwnProperty.call(v, "__proto__")
   );
+}
+
+function sanitizeOptionalObjectArray<T>(raw: unknown): T[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.filter((item): item is T => isObject(item));
 }
 
 /**
@@ -78,8 +92,15 @@ export function validateBackupJSON(
   }
 
   const s = parsed.settings;
-  if (typeof s.name !== "string" || typeof s.dailyWaterGoal !== "number" || typeof s.monthlyBudget !== "number") {
-    return { valid: false, error: "Settings contain invalid name, water goal, or budget." };
+  if (
+    typeof s.name !== "string" ||
+    typeof s.dailyWaterGoal !== "number" ||
+    typeof s.monthlyBudget !== "number"
+  ) {
+    return {
+      valid: false,
+      error: "Settings contain invalid name, water goal, or budget.",
+    };
   }
 
   if (!VALID_THEMES.includes(s.theme as ThemeId)) {
@@ -87,18 +108,40 @@ export function validateBackupJSON(
   }
 
   if (!VALID_CURRENCIES.includes(String(s.currencySymbol))) {
-    return { valid: false, error: "Settings contain an unsupported currency symbol." };
+    return {
+      valid: false,
+      error: "Settings contain an unsupported currency symbol.",
+    };
   }
 
-  // Validate transactions amounts are finite numbers
   for (const tx of parsed.transactions as unknown[]) {
     if (!isObject(tx) || typeof tx.amount !== "number" || !Number.isFinite(tx.amount)) {
-      return { valid: false, error: "One or more transactions have invalid amounts." };
+      return {
+        valid: false,
+        error: "One or more transactions have invalid amounts.",
+      };
     }
   }
 
+  const rawColors = isObject(s.categoryColors) ? s.categoryColors : null;
+  const categoryColors = rawColors
+    ? {
+        work: typeof rawColors.work === "string" ? rawColors.work : DEFAULT_CATEGORY_COLORS.work,
+        fitness:
+          typeof rawColors.fitness === "string"
+            ? rawColors.fitness
+            : DEFAULT_CATEGORY_COLORS.fitness,
+        self: typeof rawColors.self === "string" ? rawColors.self : DEFAULT_CATEGORY_COLORS.self,
+        home: typeof rawColors.home === "string" ? rawColors.home : DEFAULT_CATEGORY_COLORS.home,
+        personal:
+          typeof rawColors.personal === "string"
+            ? rawColors.personal
+            : DEFAULT_CATEGORY_COLORS.personal,
+      }
+    : { ...DEFAULT_CATEGORY_COLORS };
+
   const normalized: PlannerDataPayload = {
-    version: typeof parsed.version === "number" ? parsed.version : 1,
+    version: typeof parsed.version === "number" ? parsed.version : 2,
     habits: parsed.habits as PlannerDataPayload["habits"],
     habitLogs: parsed.habitLogs as PlannerDataPayload["habitLogs"],
     tasks: parsed.tasks as PlannerDataPayload["tasks"],
@@ -108,16 +151,31 @@ export function validateBackupJSON(
     journalEntries: parsed.journalEntries as PlannerDataPayload["journalEntries"],
     books: parsed.books as PlannerDataPayload["books"],
     transactions: parsed.transactions as PlannerDataPayload["transactions"],
-    projects: Array.isArray(parsed.projects)
-      ? (parsed.projects as PlannerDataPayload["projects"])
-      : [],
+    projects:
+      sanitizeOptionalObjectArray<PlannerDataPayload["projects"][number]>(
+        parsed.projects
+      ) ?? [],
+    scheduleBlocks: sanitizeOptionalObjectArray(parsed.scheduleBlocks) ?? [],
+    groceries: sanitizeOptionalObjectArray(parsed.groceries) ?? [],
+    mealPlans: sanitizeOptionalObjectArray(parsed.mealPlans) ?? [],
+    routines: sanitizeOptionalObjectArray(parsed.routines) ?? [],
+    supplements: sanitizeOptionalObjectArray(parsed.supplements) ?? [],
+    workouts: sanitizeOptionalObjectArray(parsed.workouts) ?? [],
+    notes: sanitizeOptionalObjectArray(parsed.notes) ?? [],
+    bills: sanitizeOptionalObjectArray(parsed.bills) ?? [],
+    assistantMessages: sanitizeOptionalObjectArray(parsed.assistantMessages) ?? [],
     settings: {
       name: s.name,
       dailyWaterGoal: s.dailyWaterGoal,
-      currencySymbol: s.currencySymbol as PlannerDataPayload["settings"]["currencySymbol"],
+      currencySymbol:
+        s.currencySymbol as PlannerDataPayload["settings"]["currencySymbol"],
       waterUnit: s.waterUnit === "oz" ? "oz" : "ml",
       monthlyBudget: s.monthlyBudget,
       theme: s.theme as ThemeId,
+      language: VALID_LANGUAGES.includes(s.language as LanguageCode)
+        ? (s.language as LanguageCode)
+        : "en",
+      categoryColors,
     },
   };
 

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import {
   BookOpen,
+  Bot,
   CalendarDays,
   Cloud,
   Compass,
@@ -11,13 +12,15 @@ import {
   Hourglass,
   NotebookPen,
   Settings,
+  ShoppingBasket,
   Sparkles,
   Target,
   Wallet,
   WifiOff,
   X,
 } from "lucide-react";
-import { NAV_ITEMS, NavRouteId } from "@/config/app";
+import { LanguageCode, NAV_ITEMS, NavRouteId } from "@/config/app";
+import { getDictionary } from "@/lib/i18n";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const ICON_MAP: Record<NavRouteId, React.ComponentType<{ className?: string }>> = {
@@ -25,6 +28,8 @@ const ICON_MAP: Record<NavRouteId, React.ComponentType<{ className?: string }>> 
   calendar: CalendarDays,
   habits: Sparkles,
   goals: Target,
+  assistant: Bot,
+  groceries: ShoppingBasket,
   journal: NotebookPen,
   wellness: HeartPulse,
   finance: Wallet,
@@ -47,6 +52,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
   cloudUserEmail?: string | null;
   onOpenCloudSync?: () => void;
+  language?: LanguageCode;
 }
 
 export function Sidebar({
@@ -56,7 +62,9 @@ export function Sidebar({
   onCloseMobile,
   cloudUserEmail = null,
   onOpenCloudSync,
+  language = "en",
 }: SidebarProps) {
+  const dict = getDictionary(language);
   useEffect(() => {
     if (!mobileOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -117,7 +125,7 @@ export function Sidebar({
                                 : "text-[var(--text-muted)] group-hover:text-[var(--text-secondary)]"
                             }`}
                           />
-                          <span>{item.label}</span>
+                          <span>{dict.nav[item.id] ?? item.label}</span>
                         </button>
                       </li>
                     );
@@ -153,7 +161,7 @@ export function Sidebar({
             <WifiOff className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
           )}
           <span className="truncate">
-            {cloudUserEmail ? "Cloud synced" : "Offline planner"}
+            {cloudUserEmail ? dict.cloudSynced : dict.offlinePlanner}
           </span>
         </button>
       </div>

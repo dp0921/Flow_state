@@ -9,12 +9,22 @@ import {
   History,
   Mail,
   RotateCcw,
+  Smartphone,
   Trash2,
   Upload,
 } from "lucide-react";
-import { APP_NAME, THEMES } from "@/config/app";
+import {
+  APP_NAME,
+  CATEGORY_LABELS,
+  DEFAULT_CATEGORY_COLORS,
+  LANGUAGES,
+  LanguageCode,
+  PlannerCategory,
+  THEMES,
+} from "@/config/app";
 import { validateBackupJSON } from "@/db/backupSchema";
 import { toLocalDateKey } from "@/lib/date";
+import { usePwaInstall } from "@/lib/pwaInstall";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { extractPayload } from "@/store/createPlannerSlice";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
@@ -35,6 +45,7 @@ export function SettingsView() {
     setCloudModalOpen,
     setSummaryModalOpen,
   } = useCloudSync();
+  const { canInstall, promptInstall } = usePwaInstall();
   const createSnapshotNow = usePlannerStore((s) => s.createSnapshotNow);
   const restoreSnapshot = usePlannerStore((s) => s.restoreSnapshot);
 
@@ -278,6 +289,74 @@ export function SettingsView() {
               })}
             </div>
           </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
+            <div>
+              <span className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]">
+                Language
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {LANGUAGES.map((lang) => {
+                  const selected = (planner.settings.language ?? "en") === lang.id;
+                  return (
+                    <button
+                      key={lang.id}
+                      type="button"
+                      onClick={() =>
+                        planner.updateSettings({
+                          language: lang.id as LanguageCode,
+                        })
+                      }
+                      aria-pressed={selected}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-medium ${
+                        selected
+                          ? "border-[var(--accent-soft)] bg-white/10 text-[var(--text-primary)]"
+                          : "border-[var(--border-subtle)] bg-white/[0.03] text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {lang.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]">
+                Category colours
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(CATEGORY_LABELS) as PlannerCategory[]).map(
+                  (cat) => {
+                    const colors =
+                      planner.settings.categoryColors ??
+                      DEFAULT_CATEGORY_COLORS;
+                    return (
+                      <label
+                        key={cat}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
+                      >
+                        <input
+                          type="color"
+                          value={colors[cat]}
+                          onChange={(e) =>
+                            planner.updateSettings({
+                              categoryColors: {
+                                ...colors,
+                                [cat]: e.target.value,
+                              },
+                            })
+                          }
+                          className="h-4 w-4 cursor-pointer rounded border-0 bg-transparent p-0"
+                        />
+                        <span>{CATEGORY_LABELS[cat]}</span>
+                      </label>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* Right: Your data + Automatic Snapshots */}
@@ -309,6 +388,20 @@ export function SettingsView() {
                 <Upload className="h-3.5 w-3.5" />
                 Restore from backup
               </button>
+
+              {canInstall && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const installed = await promptInstall();
+                    if (installed) showToast("Added to Home Screen ✓");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-soft)]/40 bg-[var(--accent-primary)]/15 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--accent-primary)]/25"
+                >
+                  <Smartphone className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
+                  Add to Home Screen
+                </button>
+              )}
 
               <input
                 ref={fileInputRef}

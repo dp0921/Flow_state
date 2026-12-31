@@ -6,11 +6,19 @@ import {
   ChevronRight,
   Loader2,
   Menu,
+  Moon,
   Plus,
   Search,
+  Sun,
 } from "lucide-react";
-import { NAV_ITEMS, NavRouteId } from "@/config/app";
-import { formatToolbarDate, shiftDateKey } from "@/lib/date";
+import {
+  LANGUAGES,
+  LanguageCode,
+  NavRouteId,
+  ThemeId,
+} from "@/config/app";
+import { shiftDateKey } from "@/lib/date";
+import { formatLocalizedToolbarDate, getDictionary } from "@/lib/i18n";
 
 interface TopToolbarProps {
   activeRoute: NavRouteId;
@@ -23,6 +31,10 @@ interface TopToolbarProps {
   saveState: "saved" | "saving";
   userName: string;
   isCloudConnected?: boolean;
+  theme?: ThemeId;
+  onToggleLightDark?: () => void;
+  language?: LanguageCode;
+  onChangeLanguage?: (lang: LanguageCode) => void;
 }
 
 export function TopToolbar({
@@ -36,10 +48,18 @@ export function TopToolbar({
   saveState,
   userName,
   isCloudConnected = false,
+  theme = "midnight",
+  onToggleLightDark,
+  language = "en",
+  onChangeLanguage,
 }: TopToolbarProps) {
-  const activeItem = NAV_ITEMS.find((n) => n.id === activeRoute);
-  const pageTitle = activeItem ? activeItem.label : "Overview";
+  const dict = getDictionary(language);
+  const pageTitle = dict.nav[activeRoute] ?? "Overview";
   const avatarInitial = (userName.trim()[0] || "F").toUpperCase();
+  const nextLangIdx =
+    (LANGUAGES.findIndex((l) => l.id === language) + 1) % LANGUAGES.length;
+  const activeLangObj =
+    LANGUAGES.find((l) => l.id === language) ?? LANGUAGES[0];
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/85 px-4 py-3 backdrop-blur-md md:px-6">
@@ -70,7 +90,7 @@ export function TopToolbar({
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
           <span className="tabular-nums min-w-[82px] text-center font-medium text-[var(--text-primary)]">
-            {formatToolbarDate(selectedDate)}
+            {formatLocalizedToolbarDate(selectedDate, language)}
           </span>
           <button
             type="button"
@@ -92,7 +112,7 @@ export function TopToolbar({
       >
         <span className="inline-flex items-center gap-2 truncate">
           <Search className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">Quick search tasks, habits...</span>
+          <span className="truncate">{dict.quickSearchPlaceholder}</span>
         </span>
         <kbd className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-soft)]">
           ⌘K
@@ -109,13 +129,45 @@ export function TopToolbar({
           <Search className="h-3.5 w-3.5" />
         </button>
 
+        {onChangeLanguage && (
+          <button
+            type="button"
+            onClick={() => onChangeLanguage(LANGUAGES[nextLangIdx].id)}
+            title={`Language: ${activeLangObj.label} — Click to switch (EN / हिं / ES)`}
+            aria-label={`Switch language (${activeLangObj.label})`}
+            className="hidden sm:inline-flex items-center rounded-xl border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+          >
+            {activeLangObj.shortLabel}
+          </button>
+        )}
+
+        {onToggleLightDark && (
+          <button
+            type="button"
+            onClick={onToggleLightDark}
+            title={
+              theme === "paper"
+                ? "Switch to Warm Dark theme"
+                : "Switch to Paper Light theme"
+            }
+            aria-label="Toggle light or dark theme"
+            className="inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/5 p-2 text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+          >
+            {theme === "paper" ? (
+              <Moon className="h-3.5 w-3.5" />
+            ) : (
+              <Sun className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenNewTask}
           className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)]"
         >
           <Plus className="h-3.5 w-3.5" />
-          <span>New task</span>
+          <span>{dict.newTask}</span>
         </button>
 
         <div
@@ -130,12 +182,12 @@ export function TopToolbar({
           {saveState === "saving" ? (
             <>
               <Loader2 className="h-3 w-3 animate-spin" />
-              <span>Saving…</span>
+              <span>{dict.saving}</span>
             </>
           ) : (
             <>
               <Check className="h-3 w-3" />
-              <span>Saved</span>
+              <span>{dict.saved}</span>
             </>
           )}
         </div>

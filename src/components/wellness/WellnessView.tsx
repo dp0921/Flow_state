@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import { Check, Dumbbell, Plus, Trash2 } from "lucide-react";
+import { formatToolbarDate, shiftDateKey } from "@/lib/date";
 import { useActivePlanner } from "@/store/PlannerContext";
+import { useUndoToast } from "@/store/UndoToastContext";
 import { MoodLevel } from "@/types/planner";
 import { BreatheCard } from "@/components/wellness/BreatheCard";
 import { SleepWidget } from "@/components/wellness/SleepWidget";
@@ -16,6 +20,12 @@ const MOOD_OPTIONS: { value: MoodLevel; emoji: string; label: string }[] = [
 
 export function WellnessView() {
   const planner = useActivePlanner();
+  const { runWithUndo } = useUndoToast();
+
+  const [workoutTitle, setWorkoutTitle] = useState("");
+  const [workoutMinutes, setWorkoutMinutes] = useState("30");
+  const [workoutTime, setWorkoutTime] = useState("08:00");
+
   const day = planner.wellnessDays.find((w) => w.date === planner.selectedDate) ?? {
     date: planner.selectedDate,
     waterGlasses: 0,
@@ -24,8 +34,50 @@ export function WellnessView() {
     energyPercent: 75,
   };
 
+  const workouts = [...(planner.workouts ?? [])].sort((a, b) =>
+    b.date.localeCompare(a.date)
+  );
+
+  // Weekly active minutes ending selectedDate
+  const weekStart = shiftDateKey(planner.selectedDate, -6);
+  const weekWorkouts = workouts.filter(
+    (w) => w.date >= weekStart && w.date <= planner.selectedDate
+  );
+  const weeklyMinutes = weekWorkouts
+    .filter((w) => w.completed)
+    .reduce((sum, w) => sum + w.minutes, 0);
+
+  // 6 rolling weeks for bar chart
+  const weeklyBars = Array.from({ length: 6 }, (_, i) => {
+    const end = shiftDateKey(planner.selectedDate, -(5 - i) * 7);
+    const start = shiftDateKey(end, -6);
+    const count = workouts.filter(
+      (w) => w.completed && w.date >= start && w.date <= end
+    ).length;
+    return {
+      label: formatToolbarDate(end).split(" ").slice(0, 2).join(" "),
+      count,
+    };
+  });
+  const maxBar = Math.max(4, ...weeklyBars.map((b) => b.count));
+
+  const handleAddWorkout = (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = workoutTitle.trim();
+    const mins = Math.max(5, Number(workoutMinutes) || 30);
+    if (!title) return;
+    planner.addWorkout({
+      date: planner.selectedDate,
+      title,
+      minutes: mins,
+      time: workoutTime || "08:00",
+      completed: true,
+    });
+    setWorkoutTitle("");
+  };
+
   return (
-    <div className="mx-auto max-w-6xl p-4 md:p-6">
+    <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <WaterWidget
           glasses={day.waterGlasses}
@@ -106,6 +158,145 @@ export function WellnessView() {
               }
               className="h-2 w-full cursor-pointer accent-[var(--accent-soft)]"
             />
+          </div>
+        </section>
+      </div>
+
+      {/* Fitness & Movement Tracker (PDF Process 7) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-7">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Dumbbell className="h-5 w-5 text-[var(--accent-soft)]" />
+              <h3 className="font-heading text-2xl text-[var(--text-primary)]">
+                Fitness & Workouts
+              </h3>
+            </div>
+            <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-white/5 px-3 py-1 text-xs font-medium text-[var(--status-success)]">
+              {weeklyMinutes} mins last 7d
+            </span>
+          </div>
+
+          <form
+            onSubmit={handleAddWorkout}
+            className="mb-4 flex flex-wrap items-center gap-2"
+          >
+            <input
+              type="text"
+              value={workoutTitle}
+              onChange={(e) => setWorkoutTitle(e.target.value)}
+              placeholder="+ Log workout (e.g. Morning yoga, Easy run)..."
+              className="min-w-[160px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)]"
+            />
+            <input
+              type="number"
+              min={5}
+              max={300}
+              value={workoutMinutes}
+              onChange={(e) => setWorkoutMinutes(e.target.value)}
+              aria-label="Workout minutes"
+              className="tabular-nums w-20 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
+            />
+            <input
+              type="time"
+              value={workoutTime}
+              onChange={(e) => setWorkoutTime(e.target.value)}
+              className="tabular-nums rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Log
+            </button>
+          </form>
+
+          <ul className="max-h-60 space-y-2 overflow-y-auto pr-1">
+            {workouts.map((wk) => (
+              <li
+                key={wk.id}
+                className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => planner.toggleWorkout(wk.id)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                >
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                      wk.completed
+                        ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
+                        : "border-[var(--border-strong)]"
+                    }`}
+                  >
+                    {wk.completed && <Check className="h-2.5 w-2.5" />}
+                  </span>
+                  <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
+                    {formatToolbarDate(wk.date)}
+                  </span>
+                  <span className="truncate font-medium text-[var(--text-primary)]">
+                    {wk.title}
+                  </span>
+                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="tabular-nums text-[var(--text-secondary)]">
+                    {wk.minutes} min
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runWithUndo(`Removed workout "${wk.title}"`, () =>
+                        planner.deleteWorkout(wk.id)
+                      )
+                    }
+                    aria-label={`Delete workout ${wk.title}`}
+                    className="rounded p-1 text-[var(--text-muted)] opacity-50 hover:text-rose-300 group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-5">
+          <div>
+            <h3 className="font-heading text-2xl text-[var(--text-primary)]">
+              Workouts per week
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Completed sessions over the last 6 weeks.
+            </p>
+          </div>
+
+          <div className="mt-6 flex h-44 items-end justify-between gap-2 pt-4">
+            {weeklyBars.map((bar) => {
+              const heightPct = Math.round((bar.count / maxBar) * 100);
+              return (
+                <div
+                  key={bar.label}
+                  className="flex flex-1 flex-col items-center gap-1.5"
+                >
+                  <span className="tabular-nums text-[11px] font-semibold text-[var(--text-primary)]">
+                    {bar.count}
+                  </span>
+                  <div className="flex h-28 w-full items-end rounded-xl bg-white/5 p-1">
+                    <div
+                      className="w-full rounded-lg bg-[var(--status-success)] transition-all duration-300"
+                      style={{
+                        height: `${Math.max(bar.count > 0 ? 16 : 4, heightPct)}%`,
+                        opacity: bar.count > 0 ? 0.9 : 0.25,
+                      }}
+                    />
+                  </div>
+                  <span className="tabular-nums text-[10px] text-[var(--text-muted)]">
+                    {bar.label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
       </div>

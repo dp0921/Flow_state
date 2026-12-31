@@ -2,37 +2,89 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { Plus } from "lucide-react";
+import { Check, Plus, Receipt, Trash2 } from "lucide-react";
 import { formatToolbarDate, parseLocalDateKey } from "@/lib/date";
 import { computeMonthlyFinanceSummary, formatCurrency } from "@/lib/finance";
 import { useActivePlanner } from "@/store/PlannerContext";
+import { useUndoToast } from "@/store/UndoToastContext";
 import { Transaction } from "@/types/planner";
 import { TransactionModal } from "@/components/finance/TransactionModal";
 
 export function FinanceView() {
   const planner = useActivePlanner();
+  const { runWithUndo } = useUndoToast();
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [billTitle, setBillTitle] = useState("");
+  const [billAmount, setBillAmount] = useState("");
+  const [billDay, setBillDay] = useState("5");
 
   const monthPrefix = planner.selectedDate.slice(0, 7);
   const monthLabel = format(parseLocalDateKey(planner.selectedDate), "MMMM yyyy");
-  const summary = computeMonthlyFinanceSummary(
+  const baseSummary = computeMonthlyFinanceSummary(
     planner.transactions,
     monthPrefix,
     planner.settings.monthlyBudget
   );
 
+  const bills = planner.bills ?? [];
+  const paidBills = bills.filter((b) => b.paidMonths.includes(monthPrefix));
+  const paidBillsTotal = paidBills.reduce((sum, b) => sum + b.amount, 0);
+
+  const totalExpense = baseSummary.expense + paidBillsTotal;
+  const remainingBudget = planner.settings.monthlyBudget - totalExpense;
+  const utilizationPct =
+    planner.settings.monthlyBudget > 0
+      ? Math.min(
+          100,
+          Math.round((totalExpense / planner.settings.monthlyBudget) * 100)
+        )
+      : 0;
+
   const monthTransactions = planner.transactions
     .filter((t) => t.date.startsWith(monthPrefix))
     .sort((a, b) => b.date.localeCompare(a.date));
 
+  // Category spending bars ("Where it went")
+  const catTotals = new Map<string, number>();
+  for (const tx of monthTransactions) {
+    if (tx.type !== "expense") continue;
+    const key = tx.category || "Other";
+    catTotals.set(key, (catTotals.get(key) ?? 0) + tx.amount);
+  }
+  if (paidBillsTotal > 0) {
+    catTotals.set("Bills", (catTotals.get("Bills") ?? 0) + paidBillsTotal);
+  }
+  const categoryBreakdown = Array.from(catTotals.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      pct: totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0,
+    }));
+
   const sym = planner.settings.currencySymbol;
-  const overBudget = summary.remainingBudget < 0;
+  const overBudget = remainingBudget < 0;
+
+  const handleAddBill = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = billTitle.trim();
+    const amt = Number(billAmount);
+    if (!trimmed || !Number.isFinite(amt) || amt <= 0) return;
+    planner.addBill({
+      title: trimmed,
+      amount: amt,
+      dueDay: Math.max(1, Math.min(31, Number(billDay) || 1)),
+    });
+    setBillTitle("");
+    setBillAmount("");
+  };
 
   return (
-    <div className="mx-auto max-w-6xl p-4 md:p-6">
+    <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Monthly Summary */}
+        {/* Left: Monthly Summary & Budget */}
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-5">
           <h2 className="font-heading text-2xl text-[var(--text-primary)]">
             {monthLabel}
@@ -42,19 +94,21 @@ export function FinanceView() {
             <div className="flex items-center justify-between py-3">
               <dt className="text-[var(--text-secondary)]">Income</dt>
               <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(summary.income, sym)}
+                {formatCurrency(baseSummary.income, sym)}
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
-              <dt className="text-[var(--text-secondary)]">Expense</dt>
+              <dt className="text-[var(--text-secondary)]">
+                Expense{paidBillsTotal > 0 ? " + Paid bills" : ""}
+              </dt>
               <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(summary.expense, sym)}
+                {formatCurrency(totalExpense, sym)}
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
               <dt className="text-[var(--text-secondary)]">Savings</dt>
               <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(summary.savings, sym)}
+                {formatCurrency(baseSummary.savings, sym)}
               </dd>
             </div>
           </dl>
@@ -84,7 +138,7 @@ export function FinanceView() {
                 className={`h-full rounded-full transition-all duration-300 ${
                   overBudget ? "bg-rose-400" : "bg-emerald-400"
                 }`}
-                style={{ width: `${summary.budgetUtilizationPercent}%` }}
+                style={{ width: `${utilizationPct}%` }}
               />
             </div>
 
@@ -93,7 +147,7 @@ export function FinanceView() {
                 overBudget ? "text-rose-300" : "text-[var(--text-primary)]"
               }`}
             >
-              {formatCurrency(Math.abs(summary.remainingBudget), sym)}{" "}
+              {formatCurrency(Math.abs(remainingBudget), sym)}{" "}
               {overBudget ? "over budget" : "remaining"}
             </p>
           </div>
@@ -156,6 +210,156 @@ export function FinanceView() {
         </section>
       </div>
 
+      {/* Bottom Row: Where it went (Category Bars) + Recurring Bills Checklist */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-6">
+          <h3 className="font-heading text-xl text-[var(--text-primary)]">
+            Where it went
+          </h3>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            Category breakdown across expenses and paid bills for {monthLabel}.
+          </p>
+
+          {categoryBreakdown.length === 0 ? (
+            <p className="py-6 text-xs text-[var(--text-muted)]">
+              No expenses recorded this month yet.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {categoryBreakdown.map((row) => (
+                <li key={row.category}>
+                  <div className="mb-1 flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {row.category}
+                    </span>
+                    <span className="tabular-nums text-[var(--text-secondary)]">
+                      {formatCurrency(row.amount, sym)} · {row.pct}%
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
+                      style={{ width: `${row.pct}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Receipt className="h-4 w-4 text-[var(--accent-soft)]" />
+              <h3 className="font-heading text-xl text-[var(--text-primary)]">
+                Recurring bills
+              </h3>
+            </div>
+            <span className="tabular-nums text-xs text-[var(--text-muted)]">
+              {paidBills.length} / {bills.length} paid
+            </span>
+          </div>
+
+          <ul className="space-y-2">
+            {bills.map((bill) => {
+              const isPaid = bill.paidMonths.includes(monthPrefix);
+              return (
+                <li
+                  key={bill.id}
+                  className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => planner.toggleBillForMonth(bill.id, monthPrefix)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                        isPaid
+                          ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
+                          : "border-[var(--border-strong)]"
+                      }`}
+                    >
+                      {isPaid && <Check className="h-2.5 w-2.5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <p
+                        className={`truncate font-medium ${
+                          isPaid
+                            ? "text-[var(--text-muted)] line-through"
+                            : "text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {bill.title}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Due day {bill.dueDay} · {isPaid ? "Paid ✓" : "Unpaid"}
+                      </p>
+                    </div>
+                  </button>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                      {formatCurrency(bill.amount, sym)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runWithUndo(`Removed bill "${bill.title}"`, () =>
+                          planner.deleteBill(bill.id)
+                        )
+                      }
+                      aria-label={`Delete bill ${bill.title}`}
+                      className="rounded-md p-1 text-[var(--text-muted)] opacity-50 hover:bg-rose-500/15 hover:text-rose-300 group-hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <form
+            onSubmit={handleAddBill}
+            className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3"
+          >
+            <input
+              type="text"
+              value={billTitle}
+              onChange={(e) => setBillTitle(e.target.value)}
+              placeholder="+ Bill name..."
+              className="min-w-[130px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+            <input
+              type="number"
+              min={1}
+              value={billAmount}
+              onChange={(e) => setBillAmount(e.target.value)}
+              placeholder="Amount"
+              className="tabular-nums w-24 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+            <input
+              type="number"
+              min={1}
+              max={31}
+              value={billDay}
+              onChange={(e) => setBillDay(e.target.value)}
+              aria-label="Due day of month"
+              className="tabular-nums w-16 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add
+            </button>
+          </form>
+        </section>
+      </div>
+
       <TransactionModal
         open={modalOpen}
         transaction={editingTx}
@@ -169,7 +373,9 @@ export function FinanceView() {
             planner.addTransaction(data);
           }
         }}
-        onDelete={(id) => planner.deleteTransaction(id)}
+        onDelete={(id) =>
+          runWithUndo("Deleted transaction", () => planner.deleteTransaction(id))
+        }
       />
     </div>
   );

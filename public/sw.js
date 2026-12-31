@@ -1,4 +1,4 @@
-const CACHE_NAME = "flow-state-cache-v2";
+const CACHE_NAME = "flow-state-cache-v3";
 const CORE_ASSETS = [
   "/",
   "/app",
@@ -8,6 +8,13 @@ const CORE_ASSETS = [
   "/icons/icon-512.png",
 ];
 
+function isLocalDevHost() {
+  return (
+    self.location.hostname === "localhost" ||
+    self.location.hostname === "127.0.0.1"
+  );
+}
+
 function isCacheableResponse(res) {
   if (!res || !res.ok) return false;
   const cacheControl = res.headers.get("cache-control") || "";
@@ -15,6 +22,10 @@ function isCacheableResponse(res) {
 }
 
 self.addEventListener("install", (event) => {
+  if (isLocalDevHost()) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
   );
@@ -24,13 +35,16 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys
+          .filter((key) => isLocalDevHost() || key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
+  if (isLocalDevHost()) return;
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);

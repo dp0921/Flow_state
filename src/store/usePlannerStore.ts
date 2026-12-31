@@ -3,6 +3,7 @@ import {
   appendSnapshot,
   loadOrSeedDexie,
   savePayloadToDexie,
+  SYNC_CHANNEL_NAME,
 } from "@/db/persistence";
 import { validateBackupJSON } from "@/db/backupSchema";
 import {
@@ -20,6 +21,7 @@ export interface RealPlannerStore extends PlannerStoreState {
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let lastAutoSnapAt = 0;
+let tabSyncBound = false;
 const AUTO_SNAPSHOT_INTERVAL_MS = 45_000;
 
 export const usePlannerStore = create<RealPlannerStore>((set, get) => {
@@ -58,6 +60,29 @@ export const usePlannerStore = create<RealPlannerStore>((set, get) => {
         hydrated: true,
         saveState: "saved",
       });
+
+      if (
+        !tabSyncBound &&
+        typeof window !== "undefined" &&
+        "BroadcastChannel" in window
+      ) {
+        tabSyncBound = true;
+        try {
+          const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+          channel.onmessage = async (event) => {
+            if (event.data?.type === "dexie-updated") {
+              const latest = await loadOrSeedDexie();
+              set({
+                ...latest.payload,
+                snapshots: latest.snapshots,
+                saveState: "saved",
+              });
+            }
+          };
+        } catch {
+          // Ignore BroadcastChannel errors on restricted browsers
+        }
+      }
     },
 
     createSnapshotNow: async () => {

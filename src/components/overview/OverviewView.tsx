@@ -1,14 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronRight, Flame, Plus } from "lucide-react";
-import { NavRouteId } from "@/config/app";
+import { Check, ChevronRight, Flame, Plus, Star, Trash2 } from "lucide-react";
+import { DEFAULT_CATEGORY_COLORS, NavRouteId } from "@/config/app";
+import { guessCategory } from "@/lib/assistant";
 import { shiftDateKey } from "@/lib/date";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
+import { useUndoToast } from "@/store/UndoToastContext";
 import { MoodLevel } from "@/types/planner";
 import { HabitFlowerIcon } from "@/components/habits/HabitFlowerIcon";
 import { NightGardenBanner } from "@/components/overview/NightGardenBanner";
+import { ScheduleBlocksCard } from "@/components/overview/ScheduleBlocksCard";
 import { WeekStrip } from "@/components/overview/WeekStrip";
+import { ZenPebblesCard } from "@/components/overview/ZenPebblesCard";
 import { SleepWidget } from "@/components/wellness/SleepWidget";
 import { WaterWidget } from "@/components/wellness/WaterWidget";
 
@@ -23,14 +27,17 @@ const QUICK_MOODS: { value: MoodLevel; label: string }[] = [
 interface OverviewViewProps {
   onNavigate: (route: NavRouteId) => void;
   focusTrigger?: number;
+  focusMinutes?: number;
 }
 
 export function OverviewView({
   onNavigate,
   focusTrigger = 0,
+  focusMinutes,
 }: OverviewViewProps) {
   const planner = useActivePlanner();
   const { isDemoMode, enterDemoMode, exitDemoMode } = usePlannerMode();
+  const { runWithUndo } = useUndoToast();
   const [taskFilter, setTaskFilter] = useState<"all" | "active" | "done">("all");
   const [quickTaskTitle, setQuickTaskTitle] = useState("");
 
@@ -89,13 +96,75 @@ export function OverviewView({
   const activeMoodLabel =
     QUICK_MOODS.find((m) => m.value === (wellness.mood ?? 4))?.label ?? "Good";
 
+  const categoryColors =
+    planner.settings.categoryColors ?? DEFAULT_CATEGORY_COLORS;
+  const language = planner.settings.language ?? "en";
+
+  const dayBlocks = (planner.scheduleBlocks ?? []).filter(
+    (b) => b.date === planner.selectedDate
+  );
+  const doneBlocksCount = dayBlocks.filter((b) => b.completed).length;
+
+  const routines = planner.routines ?? [];
+  const doneRoutinesCount = routines.filter((r) =>
+    r.completedDates.includes(planner.selectedDate)
+  ).length;
+
+  const doneTasksCount = todayTasks.filter((t) => t.completed).length;
+
+  const zenDimensions = [
+    {
+      key: "habits",
+      label: "Habits & Garden",
+      done: completedCount,
+      total: activeHabits.length,
+      color: categoryColors.self,
+      route: "habits" as NavRouteId,
+    },
+    {
+      key: "tasks",
+      label: "Daily Tasks",
+      done: doneTasksCount,
+      total: todayTasks.length,
+      color: categoryColors.work,
+      route: "calendar" as NavRouteId,
+    },
+    {
+      key: "schedule",
+      label: "Time Blocks",
+      done: doneBlocksCount,
+      total: dayBlocks.length,
+      color: categoryColors.personal,
+      route: "overview" as NavRouteId,
+    },
+    {
+      key: "routines",
+      label: "Routines",
+      done: doneRoutinesCount,
+      total: routines.length,
+      color: categoryColors.home,
+      route: "habits" as NavRouteId,
+    },
+    {
+      key: "hydration",
+      label: "Hydration Goal",
+      done: Math.min(wellness.waterGlasses, planner.settings.dailyWaterGoal),
+      total: planner.settings.dailyWaterGoal,
+      color: categoryColors.fitness,
+      route: "wellness" as NavRouteId,
+    },
+  ];
+
   const handleQuickAddTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickTaskTitle.trim()) return;
+    const trimmed = quickTaskTitle.trim();
+    if (!trimmed) return;
     planner.addTask({
-      title: quickTaskTitle.trim(),
+      title: trimmed,
       date: planner.selectedDate,
       completed: false,
+      category: guessCategory(trimmed),
+      priority: 2,
     });
     setQuickTaskTitle("");
   };
@@ -115,6 +184,8 @@ export function OverviewView({
           planner.toggleHabitForDate(habitId, planner.selectedDate)
         }
         externalFocusTrigger={focusTrigger}
+        externalFocusMinutes={focusMinutes}
+        language={language}
       />
 
       <WeekStrip
@@ -290,38 +361,70 @@ export function OverviewView({
                 </li>
               ) : (
                 filteredTasks.map((t) => (
-                  <li key={t.id}>
+                  <li
+                    key={t.id}
+                    className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs transition-colors hover:border-[var(--accent-soft)]/35"
+                  >
                     <button
                       type="button"
                       onClick={() => planner.toggleTask(t.id)}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent-soft)]/35"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                     >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                            t.completed
-                              ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
-                              : "border-white/30"
-                          }`}
-                        >
-                          {t.completed ? <Check className="h-2.5 w-2.5" /> : null}
-                        </span>
-                        <span
-                          className={`truncate ${
-                            t.completed
-                              ? "line-through text-[var(--text-muted)]"
-                              : "text-[var(--text-primary)]"
-                          }`}
-                        >
-                          {t.title}
-                        </span>
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                          t.completed
+                            ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
+                            : "border-white/30"
+                        }`}
+                      >
+                        {t.completed ? <Check className="h-2.5 w-2.5" /> : null}
                       </span>
+                      <span
+                        className={`truncate ${
+                          t.completed
+                            ? "line-through text-[var(--text-muted)]"
+                            : "text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {t.title}
+                      </span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {t.time && (
-                        <span className="tabular-nums shrink-0 text-[11px] text-[var(--text-muted)]">
+                        <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
                           {t.time}
                         </span>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          planner.updateTask(t.id, { topThree: !t.topThree })
+                        }
+                        aria-label={t.topThree ? "Remove Top 3 pin" : "Pin to Top 3"}
+                        title="Pin to Top 3 priority"
+                        className={`rounded-md p-1 transition-colors ${
+                          t.topThree
+                            ? "text-amber-400"
+                            : "text-[var(--text-muted)] opacity-50 hover:opacity-100"
+                        }`}
+                      >
+                        <Star
+                          className={`h-3 w-3 ${t.topThree ? "fill-current" : ""}`}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runWithUndo(`Removed "${t.title}"`, () =>
+                            planner.deleteTask(t.id)
+                          )
+                        }
+                        aria-label={`Delete task ${t.title}`}
+                        className="rounded-md p-1 text-[var(--text-muted)] opacity-50 hover:bg-rose-500/15 hover:text-rose-300 group-hover:opacity-100"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
                   </li>
                 ))
               )}
@@ -436,6 +539,29 @@ export function OverviewView({
             </div>
           </div>
         </section>
+      </div>
+
+      {/* Row 3: Zen Pebbles Daily Balance (5 cols) + Interactive Time-Blocking Schedule (7 cols) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <ZenPebblesCard
+            dimensions={zenDimensions}
+            categoryColors={categoryColors}
+            language={language}
+            onNavigate={onNavigate}
+          />
+        </div>
+        <div className="lg:col-span-7">
+          <ScheduleBlocksCard
+            selectedDate={planner.selectedDate}
+            blocks={planner.scheduleBlocks ?? []}
+            categoryColors={categoryColors}
+            language={language}
+            onAddBlock={(b) => planner.addScheduleBlock(b)}
+            onToggleBlock={(id) => planner.toggleScheduleBlock(id)}
+            onDeleteBlock={(id) => planner.deleteScheduleBlock(id)}
+          />
+        </div>
       </div>
     </div>
   );

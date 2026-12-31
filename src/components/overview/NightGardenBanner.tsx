@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Pause, Play, RotateCcw, SunMoon } from "lucide-react";
+import { ChevronRight, Pause, Play, RotateCcw, SunMoon, Volume2, VolumeX } from "lucide-react";
+import { LanguageCode } from "@/config/app";
+import { playChime } from "@/lib/audio";
 import { formatBannerDate } from "@/lib/date";
 import { getFlowerColor } from "@/components/habits/HabitFlowerIcon";
 import { Habit } from "@/types/planner";
@@ -139,8 +141,11 @@ interface NightGardenBannerProps {
   onPlanWeek: () => void;
   onToggleHabit?: (habitId: string) => void;
   externalFocusTrigger?: number;
+  externalFocusMinutes?: number;
+  language?: LanguageCode;
 }
 
+const FOCUS_PRESETS = [15, 25, 45, 60] as const;
 const DEFAULT_FOCUS_SECONDS = 25 * 60;
 
 export function NightGardenBanner({
@@ -154,6 +159,8 @@ export function NightGardenBanner({
   onPlanWeek,
   onToggleHabit,
   externalFocusTrigger = 0,
+  externalFocusMinutes,
+  language = "en",
 }: NightGardenBannerProps) {
   const gardenSlots = habits.slice(0, 6);
   const [greeting, setGreeting] = useState("Good evening");
@@ -164,9 +171,11 @@ export function NightGardenBanner({
   const [boatOffset, setBoatOffset] = useState(0);
   const [cabinLampOverride, setCabinLampOverride] = useState<boolean | null>(null);
 
-  // Interactive Focus / Pomodoro timer
+  // Interactive Focus / Pomodoro timer with presets & Web Audio chime
+  const [presetMinutes, setPresetMinutes] = useState<number>(25);
   const [focusSeconds, setFocusSeconds] = useState(DEFAULT_FOCUS_SECONDS);
   const [focusRunning, setFocusRunning] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
 
   useEffect(() => {
     const syncClock = () => {
@@ -181,9 +190,13 @@ export function NightGardenBanner({
 
   useEffect(() => {
     if (externalFocusTrigger > 0) {
+      if (externalFocusMinutes && externalFocusMinutes > 0) {
+        setPresetMinutes(externalFocusMinutes);
+        setFocusSeconds(externalFocusMinutes * 60);
+      }
       setFocusRunning(true);
     }
-  }, [externalFocusTrigger]);
+  }, [externalFocusMinutes, externalFocusTrigger]);
 
   useEffect(() => {
     if (!focusRunning) return;
@@ -191,13 +204,14 @@ export function NightGardenBanner({
       setFocusSeconds((prev) => {
         if (prev <= 1) {
           setFocusRunning(false);
+          if (soundEnabled) playChime();
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [focusRunning]);
+  }, [focusRunning, soundEnabled]);
 
   const activePhase: SkyPhase = skyMode === "auto" ? autoPhase : skyMode;
   const sky = SKY_THEMES[activePhase];
@@ -375,7 +389,7 @@ export function NightGardenBanner({
       <div className="pointer-events-none relative z-10 flex flex-col justify-between gap-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="pointer-events-auto">
-            <p className="text-[11px] font-semibold tracking-[0.14em] text-sky-100/90">
+            <p className="text-[11px] font-semibold tracking-[0.14em] text-sky-100/90" data-lang={language}>
               {formatBannerDate(selectedDate)}
             </p>
             <h2 className="font-heading mt-1 text-3xl text-white md:text-4xl">
@@ -408,7 +422,7 @@ export function NightGardenBanner({
               </span>
             </button>
 
-            <div className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-slate-950/65 px-2.5 py-1.5 backdrop-blur-md">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/65 px-2.5 py-1.5 backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => setFocusRunning((r) => !r)}
@@ -429,11 +443,49 @@ export function NightGardenBanner({
                   {mins}:{secs}
                 </span>
               </div>
+              <div className="hidden items-center gap-0.5 sm:flex" role="group" aria-label="Focus presets">
+                {FOCUS_PRESETS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => {
+                      setFocusRunning(false);
+                      setPresetMinutes(p);
+                      setFocusSeconds(p * 60);
+                    }}
+                    aria-pressed={presetMinutes === p}
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                      presetMinutes === p
+                        ? "bg-white/20 text-white"
+                        : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) playChime();
+                }}
+                aria-label={soundEnabled ? "Mute focus chime" : "Enable focus chime"}
+                title={soundEnabled ? "Chime enabled (click to test/mute)" : "Chime muted"}
+                className="rounded-md p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-3 w-3" />
+                ) : (
+                  <VolumeX className="h-3 w-3" />
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setFocusRunning(false);
-                  setFocusSeconds(DEFAULT_FOCUS_SECONDS);
+                  setFocusSeconds(presetMinutes * 60);
                 }}
                 aria-label="Reset focus timer"
                 className="rounded-md p-1 text-slate-300 hover:bg-white/10 hover:text-white"

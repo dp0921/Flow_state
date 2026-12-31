@@ -25,6 +25,8 @@
   --habit-tile-4: #2e4260;
   --habit-tile-5: #583851;
   --habit-tile-6: #383b5d;
+  --pill-active-bg: #4362c3;
+  --pill-active-text: #ffffff;
 }
 
 [data-theme="forest"] {
@@ -51,6 +53,8 @@
   --habit-tile-4: #244653;
   --habit-tile-5: #4f3a4a;
   --habit-tile-6: #2e4742;
+  --pill-active-bg: #1f8a65;
+  --pill-active-text: #ffffff;
 }
 
 [data-theme="lavender"] {
@@ -77,6 +81,8 @@
   --habit-tile-4: #334269;
   --habit-tile-5: #61395b;
   --habit-tile-6: #423c6e;
+  --pill-active-bg: #6d52d4;
+  --pill-active-text: #ffffff;
 }
 
 [data-theme="rose"] {
@@ -103,6 +109,90 @@
   --habit-tile-4: #32415f;
   --habit-tile-5: #663450;
   --habit-tile-6: #443757;
+  --pill-active-bg: #bf4272;
+  --pill-active-text: #ffffff;
+}
+
+/* Warm Cream Paper Light Theme (from PDF blueprint) */
+[data-theme="paper"] {
+  --bg-canvas-start: #faf7f2;
+  --bg-canvas-end: #f4efe7;
+  --bg-app: #faf7f2;
+  --bg-sidebar: #f4efe7;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f9f6f0;
+  --bg-input: #f4efe7;
+  --border-subtle: #eae3d8;
+  --border-strong: #d4c9b8;
+  --text-primary: #2f2a25;
+  --text-secondary: #564d44;
+  --text-muted: #746a5f;
+  --accent-primary: #2f2a25;
+  --accent-primary-hover: #474038;
+  --accent-soft: #b36b2c;
+  --status-success: #15803d;
+  --card-sleep: #383059;
+  --habit-tile-1: #2a4b4a;
+  --habit-tile-2: #8c5933;
+  --habit-tile-3: #5a486e;
+  --habit-tile-4: #365070;
+  --habit-tile-5: #6e455c;
+  --habit-tile-6: #494f73;
+  --pill-active-bg: #2f2a25;
+  --pill-active-text: #faf7f2;
+}
+
+/* Warm Charcoal Dark Theme (from PDF blueprint) */
+[data-theme="charcoal"] {
+  --bg-canvas-start: #171412;
+  --bg-canvas-end: #221e1b;
+  --bg-app: #1d1a18;
+  --bg-sidebar: #25211e;
+  --bg-card: #282421;
+  --bg-card-hover: #322d29;
+  --bg-input: #171412;
+  --border-subtle: #3c3631;
+  --border-strong: #524a43;
+  --text-primary: #f3ece2;
+  --text-secondary: #d4cabd;
+  --text-muted: #b0a598;
+  --accent-primary: #d98e4a;
+  --accent-primary-hover: #e59c5b;
+  --accent-soft: #f0b893;
+  --status-success: #8da585;
+  --card-sleep: #342d4f;
+  --habit-tile-1: #324a42;
+  --habit-tile-2: #694935;
+  --habit-tile-3: #51446c;
+  --habit-tile-4: #2e4260;
+  --habit-tile-5: #583851;
+  --habit-tile-6: #3e3a36;
+  --pill-active-bg: #f3ece2;
+  --pill-active-text: #1d1a18;
+}
+
+html,
+body {
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+/* Ensure subtle translucent white chips on Paper Light remain readable against light surfaces */
+[data-theme="paper"] .bg-white\/5:not(.text-white):not([class*="bg-slate-"]) {
+  background-color: rgba(47, 42, 37, 0.05);
+}
+[data-theme="paper"] .bg-white\/10:not(.text-white):not([class*="bg-slate-"]) {
+  background-color: rgba(47, 42, 37, 0.09);
+}
+[data-theme="paper"] .bg-white\/\[0\.02\],
+[data-theme="paper"] .bg-white\/\[0\.03\],
+[data-theme="paper"] .bg-white\/\[0\.04\] {
+  background-color: rgba(47, 42, 37, 0.04);
+}
+[data-theme="paper"] .hover\:bg-white\/5:hover:not(.text-white) {
+  background-color: rgba(47, 42, 37, 0.07);
+}
+[data-theme="paper"] .hover\:bg-white\/10:hover:not(.text-white) {
+  background-color: rgba(47, 42, 37, 0.12);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,10 @@
-import { ThemeId } from "@/config/app";
-export type { ThemeId };
+import {
+  CategoryColorMap,
+  LanguageCode,
+  PlannerCategory,
+  ThemeId,
+} from "@/config/app";
+export type { ThemeId, LanguageCode, PlannerCategory, CategoryColorMap };
 
 export type MoodLevel = 1 | 2 | 3 | 4 | 5;
 export type WaterUnit = "ml" | "oz";
@@ -13,6 +18,7 @@ export interface Habit {
   flowerVariant: number;
   archived: boolean;
   createdAt: string;
+  category?: PlannerCategory;
 }
 
 export interface DailyHabitLog {
@@ -27,6 +33,15 @@ export interface Task {
   time?: string; // HH:mm
   completed: boolean;
   projectId?: string;
+  category?: PlannerCategory;
+  priority?: 1 | 2 | 3;
+  topThree?: boolean;
+}
+
+export interface GoalMilestone {
+  id: string;
+  title: string;
+  completed: boolean;
 }
 
 export interface Goal {
@@ -35,12 +50,20 @@ export interface Goal {
   targetDate: string; // Display or YYYY-MM-DD
   progress: number; // 0..100
   notes: string;
+  category?: PlannerCategory;
+  milestones?: GoalMilestone[];
 }
+
+export type VisionSpan = "1x1" | "2x1" | "1x2" | "2x2";
 
 export interface VisionItem {
   id: string;
   title: string;
   year: number;
+  span?: VisionSpan;
+  accentColor?: string;
+  emoji?: string;
+  imageUrl?: string;
 }
 
 export interface WellnessDay {
@@ -90,6 +113,81 @@ export interface Project {
   targetDate: string;
   status: "active" | "completed" | "paused";
   milestones: ProjectMilestone[];
+  priority?: 1 | 2 | 3;
+}
+
+export interface ScheduleBlock {
+  id: string;
+  date: string; // Local YYYY-MM-DD
+  time: string; // HH:mm
+  title: string;
+  category: PlannerCategory;
+  completed: boolean;
+}
+
+export type GroceryAisle = "Produce" | "Dairy" | "Pantry" | "Other";
+
+export interface GroceryItem {
+  id: string;
+  name: string;
+  qty: string;
+  category: GroceryAisle;
+  done: boolean;
+}
+
+export interface MealPlanDay {
+  date: string; // Local YYYY-MM-DD
+  breakfast: string;
+  lunch: string;
+  dinner: string;
+  snack: string;
+}
+
+export interface RoutineStep {
+  id: string;
+  period: "morning" | "evening";
+  title: string;
+  time: string;
+  completedDates: string[];
+}
+
+export interface SupplementItem {
+  id: string;
+  name: string;
+  dosage: string;
+  time: string;
+  takenDates: string[];
+}
+
+export interface WorkoutEntry {
+  id: string;
+  date: string; // Local YYYY-MM-DD
+  title: string;
+  minutes: number;
+  time: string;
+  completed: boolean;
+}
+
+export interface NoteEntry {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: string;
+}
+
+export interface RecurringBill {
+  id: string;
+  title: string;
+  amount: number;
+  dueDay: number;
+  paidMonths: string[]; // e.g. ["2027-01"]
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  timestamp: string;
 }
 
 export interface UserSettings {
@@ -99,6 +197,8 @@ export interface UserSettings {
   waterUnit: WaterUnit;
   monthlyBudget: number;
   theme: ThemeId;
+  language?: LanguageCode;
+  categoryColors?: CategoryColorMap;
 }
 
 export interface Snapshot {
@@ -121,4 +221,13 @@ export interface PlannerDataPayload {
   transactions: Transaction[];
   projects: Project[];
   settings: UserSettings;
+  scheduleBlocks?: ScheduleBlock[];
+  groceries?: GroceryItem[];
+  mealPlans?: MealPlanDay[];
+  routines?: RoutineStep[];
+  supplements?: SupplementItem[];
+  workouts?: WorkoutEntry[];
+  notes?: NoteEntry[];
+  bills?: RecurringBill[];
+  assistantMessages?: AssistantMessage[];
 }

@@ -77,7 +77,7 @@ export function DeviceShowcase() {
                 className={`rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
                   active
                     ? "bg-[var(--accent-primary)] font-semibold text-white"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    : "text-slate-300 hover:text-white"
                 }`}
               >
                 {tab.label}
@@ -102,7 +102,7 @@ export function DeviceShowcase() {
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] transition-colors ${
                   active
                     ? "border border-[var(--accent-soft)]/45 bg-[var(--bg-card)] font-semibold text-[var(--text-primary)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    : "text-slate-300 hover:text-white"
                 }`}
               >
                 <span

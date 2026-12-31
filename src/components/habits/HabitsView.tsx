@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, Check, Plus, RotateCcw } from "lucide-react";
+import { Archive, Check, Pill, Plus, RotateCcw, SunMoon, Trash2 } from "lucide-react";
 import { formatToolbarDate, shiftDateKey } from "@/lib/date";
 import { useActivePlanner } from "@/store/PlannerContext";
+import { useUndoToast } from "@/store/UndoToastContext";
 import { Habit } from "@/types/planner";
 import { HabitFlowerIcon } from "@/components/habits/HabitFlowerIcon";
 import { HabitModal } from "@/components/habits/HabitModal";
@@ -18,8 +19,21 @@ function getHeatmapTierStyle(pct: number): string {
 
 export function HabitsView() {
   const planner = useActivePlanner();
+  const { runWithUndo } = useUndoToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+
+  const [routineTitle, setRoutineTitle] = useState("");
+  const [routinePeriod, setRoutinePeriod] = useState<"morning" | "evening">("morning");
+  const [routineTime, setRoutineTime] = useState("08:00");
+  const [suppName, setSuppName] = useState("");
+  const [suppDosage, setSuppDosage] = useState("");
+  const [suppTime, setSuppTime] = useState("09:00");
+
+  const routines = planner.routines ?? [];
+  const supplements = planner.supplements ?? [];
+  const morningRoutines = routines.filter((r) => r.period === "morning");
+  const eveningRoutines = routines.filter((r) => r.period === "evening");
 
   const activeHabits = planner.habits.filter((h) => !h.archived);
   const archivedHabits = planner.habits.filter((h) => h.archived);
@@ -259,6 +273,266 @@ export function HabitsView() {
               </ul>
             </div>
           )}
+        </section>
+      </div>
+
+      {/* Self-Care Morning/Evening Protocols + Supplements (PDF Process 6) */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-7">
+          <div className="mb-4 flex items-center gap-2">
+            <SunMoon className="h-5 w-5 text-[var(--accent-soft)]" />
+            <h2 className="font-heading text-2xl text-[var(--text-primary)]">
+              Daily routines
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {(
+              [
+                { label: "Morning routine", list: morningRoutines },
+                { label: "Evening routine", list: eveningRoutines },
+              ] as const
+            ).map((col) => {
+              const done = col.list.filter((r) =>
+                r.completedDates.includes(planner.selectedDate)
+              ).length;
+              const pct =
+                col.list.length > 0
+                  ? Math.round((done / col.list.length) * 100)
+                  : 0;
+              return (
+                <div
+                  key={col.label}
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-3.5"
+                >
+                  <div className="mb-2.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {col.label}
+                    </span>
+                    <span className="tabular-nums text-[11px] font-semibold text-[var(--status-success)]">
+                      {pct}% ({done}/{col.list.length})
+                    </span>
+                  </div>
+
+                  <ul className="space-y-1.5">
+                    {col.list.map((step) => {
+                      const checked = step.completedDates.includes(
+                        planner.selectedDate
+                      );
+                      return (
+                        <li
+                          key={step.id}
+                          className="group flex items-center justify-between gap-2 text-xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              planner.toggleRoutineStepForDate(
+                                step.id,
+                                planner.selectedDate
+                              )
+                            }
+                            className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left"
+                          >
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                checked
+                                  ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
+                                  : "border-[var(--border-strong)]"
+                              }`}
+                            >
+                              {checked && <Check className="h-2.5 w-2.5" />}
+                            </span>
+                            <span
+                              className={`truncate ${
+                                checked
+                                  ? "text-[var(--text-muted)] line-through"
+                                  : "text-[var(--text-primary)]"
+                              }`}
+                            >
+                              {step.title}
+                            </span>
+                          </button>
+                          <span className="tabular-nums shrink-0 text-[10.5px] text-[var(--text-muted)]">
+                            {step.time}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runWithUndo(`Removed "${step.title}"`, () =>
+                                planner.deleteRoutineStep(step.id)
+                              )
+                            }
+                            aria-label={`Delete routine ${step.title}`}
+                            className="rounded p-0.5 text-[var(--text-muted)] opacity-50 hover:text-rose-300 group-hover:opacity-100"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!routineTitle.trim()) return;
+              planner.addRoutineStep({
+                period: routinePeriod,
+                title: routineTitle.trim(),
+                time: routineTime || "08:00",
+              });
+              setRoutineTitle("");
+            }}
+            className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3"
+          >
+            <select
+              value={routinePeriod}
+              onChange={(e) =>
+                setRoutinePeriod(e.target.value as "morning" | "evening")
+              }
+              aria-label="Routine time of day"
+              className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+            >
+              <option value="morning">Morning</option>
+              <option value="evening">Evening</option>
+            </select>
+            <input
+              type="time"
+              value={routineTime}
+              onChange={(e) => setRoutineTime(e.target.value)}
+              className="tabular-nums rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+            <input
+              type="text"
+              value={routineTitle}
+              onChange={(e) => setRoutineTitle(e.target.value)}
+              placeholder="+ Add routine step..."
+              className="min-w-[150px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Pill className="h-5 w-5 text-[var(--accent-soft)]" />
+            <h2 className="font-heading text-2xl text-[var(--text-primary)]">
+              Supplements
+            </h2>
+          </div>
+
+          <ul className="space-y-2">
+            {supplements.map((sup) => {
+              const taken = sup.takenDates.includes(planner.selectedDate);
+              return (
+                <li
+                  key={sup.id}
+                  className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      planner.toggleSupplementForDate(
+                        sup.id,
+                        planner.selectedDate
+                      )
+                    }
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                        taken
+                          ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
+                          : "border-[var(--border-strong)]"
+                      }`}
+                    >
+                      {taken && <Check className="h-2.5 w-2.5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <p
+                        className={`truncate font-medium ${
+                          taken
+                            ? "text-[var(--text-muted)] line-through"
+                            : "text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {sup.name}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {sup.dosage} · {sup.time}
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runWithUndo(`Removed "${sup.name}"`, () =>
+                        planner.deleteSupplement(sup.id)
+                      )
+                    }
+                    aria-label={`Delete supplement ${sup.name}`}
+                    className="rounded p-1 text-[var(--text-muted)] opacity-50 hover:text-rose-300 group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!suppName.trim()) return;
+              planner.addSupplement({
+                name: suppName.trim(),
+                dosage: suppDosage.trim() || "1 dose",
+                time: suppTime || "09:00",
+              });
+              setSuppName("");
+              setSuppDosage("");
+            }}
+            className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3"
+          >
+            <input
+              type="text"
+              value={suppName}
+              onChange={(e) => setSuppName(e.target.value)}
+              placeholder="+ Supplement..."
+              className="min-w-[110px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+            <input
+              type="text"
+              value={suppDosage}
+              onChange={(e) => setSuppDosage(e.target.value)}
+              placeholder="Dosage"
+              className="w-24 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+            <input
+              type="time"
+              value={suppTime}
+              onChange={(e) => setSuppTime(e.target.value)}
+              className="tabular-nums rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1.5 text-xs text-[var(--text-primary)]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add
+            </button>
+          </form>
         </section>
       </div>
 

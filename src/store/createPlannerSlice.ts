@@ -1,18 +1,27 @@
 import { DEFAULT_DATE_ISO } from "@/config/app";
 import { createEmptyData, createSampleData } from "@/config/sampleData";
 import {
+  AssistantMessage,
   Book,
   Goal,
+  GroceryItem,
   Habit,
+  MealPlanDay,
   MoodLevel,
+  NoteEntry,
   PlannerDataPayload,
   Project,
+  RecurringBill,
+  RoutineStep,
+  ScheduleBlock,
   Snapshot,
+  SupplementItem,
   Task,
   Transaction,
   UserSettings,
   VisionItem,
   WellnessDay,
+  WorkoutEntry,
 } from "@/types/planner";
 
 export interface PlannerStoreState extends PlannerDataPayload {
@@ -24,7 +33,10 @@ export interface PlannerStoreState extends PlannerDataPayload {
   setSelectedDate: (date: string) => void;
   toggleHabitForDate: (habitId: string, date: string) => void;
   addHabit: (input: Pick<Habit, "title" | "targetLabel" | "colorToken">) => void;
-  updateHabit: (id: string, patch: Partial<Pick<Habit, "title" | "targetLabel" | "colorToken" | "archived">>) => void;
+  updateHabit: (
+    id: string,
+    patch: Partial<Pick<Habit, "title" | "targetLabel" | "colorToken" | "archived">>
+  ) => void;
 
   addTask: (input: Omit<Task, "id">) => void;
   toggleTask: (id: string) => void;
@@ -34,6 +46,9 @@ export interface PlannerStoreState extends PlannerDataPayload {
   addGoal: (input: Omit<Goal, "id">) => void;
   updateGoal: (id: string, patch: Partial<Goal>) => void;
   deleteGoal: (id: string) => void;
+  toggleGoalMilestone: (goalId: string, milestoneId: string) => void;
+  addGoalMilestone: (goalId: string, title: string) => void;
+  deleteGoalMilestone: (goalId: string, milestoneId: string) => void;
 
   addVisionItem: (input: Omit<VisionItem, "id">) => void;
   updateVisionItem: (id: string, patch: Partial<VisionItem>) => void;
@@ -57,6 +72,47 @@ export interface PlannerStoreState extends PlannerDataPayload {
   addProject: (input: Omit<Project, "id">) => void;
   toggleProjectMilestone: (projectId: string, milestoneId: string) => void;
 
+  // Extended interactive modules from PDF blueprint
+  addScheduleBlock: (input: Omit<ScheduleBlock, "id">) => void;
+  toggleScheduleBlock: (id: string) => void;
+  deleteScheduleBlock: (id: string) => void;
+
+  addGrocery: (input: Omit<GroceryItem, "id">) => void;
+  toggleGrocery: (id: string) => void;
+  deleteGrocery: (id: string) => void;
+  clearCheckedGroceries: () => void;
+
+  upsertMealPlanDay: (
+    date: string,
+    patch: Partial<Omit<MealPlanDay, "date">>
+  ) => void;
+
+  addRoutineStep: (input: Pick<RoutineStep, "period" | "title" | "time">) => void;
+  toggleRoutineStepForDate: (id: string, date: string) => void;
+  deleteRoutineStep: (id: string) => void;
+
+  addSupplement: (input: Pick<SupplementItem, "name" | "dosage" | "time">) => void;
+  toggleSupplementForDate: (id: string, date: string) => void;
+  deleteSupplement: (id: string) => void;
+
+  addWorkout: (input: Omit<WorkoutEntry, "id">) => void;
+  toggleWorkout: (id: string) => void;
+  deleteWorkout: (id: string) => void;
+
+  addNote: (title?: string, body?: string) => string;
+  updateNote: (id: string, patch: Partial<Pick<NoteEntry, "title" | "body">>) => void;
+  deleteNote: (id: string) => void;
+
+  addBill: (input: Pick<RecurringBill, "title" | "amount" | "dueDay">) => void;
+  toggleBillForMonth: (id: string, monthPrefix: string) => void;
+  deleteBill: (id: string) => void;
+
+  appendAssistantMessage: (
+    role: AssistantMessage["role"],
+    text: string
+  ) => void;
+  clearAssistantMessages: () => void;
+
   updateSettings: (patch: Partial<UserSettings>) => void;
   replaceAllData: (payload: PlannerDataPayload) => void;
   clearSampleData: () => void;
@@ -77,6 +133,15 @@ export function extractPayload(s: PlannerStoreState): PlannerDataPayload {
     transactions: s.transactions,
     projects: s.projects,
     settings: s.settings,
+    scheduleBlocks: s.scheduleBlocks ?? [],
+    groceries: s.groceries ?? [],
+    mealPlans: s.mealPlans ?? [],
+    routines: s.routines ?? [],
+    supplements: s.supplements ?? [],
+    workouts: s.workouts ?? [],
+    notes: s.notes ?? [],
+    bills: s.bills ?? [],
+    assistantMessages: s.assistantMessages ?? [],
   };
 }
 
@@ -100,6 +165,15 @@ function upsertWellness(
   return [...rest, updated];
 }
 
+function computeProgressFromMilestones(
+  milestones: Goal["milestones"],
+  fallback: number
+): number {
+  if (!milestones || milestones.length === 0) return fallback;
+  const done = milestones.filter((m) => m.completed).length;
+  return Math.round((done / milestones.length) * 100);
+}
+
 export function createPlannerSlice(
   set: (
     partial:
@@ -115,10 +189,7 @@ export function createPlannerSlice(
   const commit = (
     updater: (state: PlannerStoreState) => Partial<PlannerStoreState>
   ) => {
-    set((state) => {
-      const patch = updater(state);
-      return patch;
-    });
+    set((state) => updater(state));
     onMutate(extractPayload(get()));
   };
 
@@ -201,6 +272,52 @@ export function createPlannerSlice(
     deleteGoal: (id) =>
       commit((s) => ({
         goals: s.goals.filter((g) => g.id !== id),
+      })),
+
+    toggleGoalMilestone: (goalId, milestoneId) =>
+      commit((s) => ({
+        goals: s.goals.map((g) => {
+          if (g.id !== goalId) return g;
+          const nextMilestones = (g.milestones ?? []).map((m) =>
+            m.id === milestoneId ? { ...m, completed: !m.completed } : m
+          );
+          return {
+            ...g,
+            milestones: nextMilestones,
+            progress: computeProgressFromMilestones(nextMilestones, g.progress),
+          };
+        }),
+      })),
+
+    addGoalMilestone: (goalId, title) =>
+      commit((s) => ({
+        goals: s.goals.map((g) => {
+          if (g.id !== goalId) return g;
+          const nextMilestones = [
+            ...(g.milestones ?? []),
+            { id: makeId("gm"), title, completed: false },
+          ];
+          return {
+            ...g,
+            milestones: nextMilestones,
+            progress: computeProgressFromMilestones(nextMilestones, g.progress),
+          };
+        }),
+      })),
+
+    deleteGoalMilestone: (goalId, milestoneId) =>
+      commit((s) => ({
+        goals: s.goals.map((g) => {
+          if (g.id !== goalId) return g;
+          const nextMilestones = (g.milestones ?? []).filter(
+            (m) => m.id !== milestoneId
+          );
+          return {
+            ...g,
+            milestones: nextMilestones,
+            progress: computeProgressFromMilestones(nextMilestones, g.progress),
+          };
+        }),
       })),
 
     addVisionItem: (input) =>
@@ -301,10 +418,7 @@ export function createPlannerSlice(
 
     addTransaction: (input) =>
       commit((s) => ({
-        transactions: [
-          { ...input, id: makeId("tx") },
-          ...s.transactions,
-        ],
+        transactions: [{ ...input, id: makeId("tx") }, ...s.transactions],
       })),
 
     updateTransaction: (id, patch) =>
@@ -336,6 +450,217 @@ export function createPlannerSlice(
               }
             : p
         ),
+      })),
+
+    addScheduleBlock: (input) =>
+      commit((s) => ({
+        scheduleBlocks: [
+          ...(s.scheduleBlocks ?? []),
+          { ...input, id: makeId("sb") },
+        ].sort((a, b) => a.time.localeCompare(b.time)),
+      })),
+
+    toggleScheduleBlock: (id) =>
+      commit((s) => ({
+        scheduleBlocks: (s.scheduleBlocks ?? []).map((b) =>
+          b.id === id ? { ...b, completed: !b.completed } : b
+        ),
+      })),
+
+    deleteScheduleBlock: (id) =>
+      commit((s) => ({
+        scheduleBlocks: (s.scheduleBlocks ?? []).filter((b) => b.id !== id),
+      })),
+
+    addGrocery: (input) =>
+      commit((s) => ({
+        groceries: [{ ...input, id: makeId("gr") }, ...(s.groceries ?? [])],
+      })),
+
+    toggleGrocery: (id) =>
+      commit((s) => ({
+        groceries: (s.groceries ?? []).map((g) =>
+          g.id === id ? { ...g, done: !g.done } : g
+        ),
+      })),
+
+    deleteGrocery: (id) =>
+      commit((s) => ({
+        groceries: (s.groceries ?? []).filter((g) => g.id !== id),
+      })),
+
+    clearCheckedGroceries: () =>
+      commit((s) => ({
+        groceries: (s.groceries ?? []).filter((g) => !g.done),
+      })),
+
+    upsertMealPlanDay: (date, patch) =>
+      commit((s) => {
+        const list = s.mealPlans ?? [];
+        const existing = list.find((m) => m.date === date) ?? {
+          date,
+          breakfast: "",
+          lunch: "",
+          dinner: "",
+          snack: "",
+        };
+        const updated: MealPlanDay = { ...existing, ...patch };
+        return {
+          mealPlans: [...list.filter((m) => m.date !== date), updated],
+        };
+      }),
+
+    addRoutineStep: (input) =>
+      commit((s) => ({
+        routines: [
+          ...(s.routines ?? []),
+          { ...input, id: makeId("rt"), completedDates: [] },
+        ].sort((a, b) => a.time.localeCompare(b.time)),
+      })),
+
+    toggleRoutineStepForDate: (id, date) =>
+      commit((s) => ({
+        routines: (s.routines ?? []).map((r) => {
+          if (r.id !== id) return r;
+          const exists = r.completedDates.includes(date);
+          return {
+            ...r,
+            completedDates: exists
+              ? r.completedDates.filter((d) => d !== date)
+              : [...r.completedDates, date],
+          };
+        }),
+      })),
+
+    deleteRoutineStep: (id) =>
+      commit((s) => ({
+        routines: (s.routines ?? []).filter((r) => r.id !== id),
+      })),
+
+    addSupplement: (input) =>
+      commit((s) => ({
+        supplements: [
+          ...(s.supplements ?? []),
+          { ...input, id: makeId("sup"), takenDates: [] },
+        ].sort((a, b) => a.time.localeCompare(b.time)),
+      })),
+
+    toggleSupplementForDate: (id, date) =>
+      commit((s) => ({
+        supplements: (s.supplements ?? []).map((sup) => {
+          if (sup.id !== id) return sup;
+          const exists = sup.takenDates.includes(date);
+          return {
+            ...sup,
+            takenDates: exists
+              ? sup.takenDates.filter((d) => d !== date)
+              : [...sup.takenDates, date],
+          };
+        }),
+      })),
+
+    deleteSupplement: (id) =>
+      commit((s) => ({
+        supplements: (s.supplements ?? []).filter((sup) => sup.id !== id),
+      })),
+
+    addWorkout: (input) =>
+      commit((s) => ({
+        workouts: [{ ...input, id: makeId("wk") }, ...(s.workouts ?? [])],
+      })),
+
+    toggleWorkout: (id) =>
+      commit((s) => ({
+        workouts: (s.workouts ?? []).map((w) =>
+          w.id === id ? { ...w, completed: !w.completed } : w
+        ),
+      })),
+
+    deleteWorkout: (id) =>
+      commit((s) => ({
+        workouts: (s.workouts ?? []).filter((w) => w.id !== id),
+      })),
+
+    addNote: (title = "Untitled note", body = "") => {
+      const id = makeId("note");
+      commit((s) => ({
+        notes: [
+          {
+            id,
+            title,
+            body,
+            updatedAt: new Date().toISOString(),
+          },
+          ...(s.notes ?? []),
+        ],
+      }));
+      return id;
+    },
+
+    updateNote: (id, patch) =>
+      commit((s) => ({
+        notes: (s.notes ?? []).map((n) =>
+          n.id === id
+            ? { ...n, ...patch, updatedAt: new Date().toISOString() }
+            : n
+        ),
+      })),
+
+    deleteNote: (id) =>
+      commit((s) => ({
+        notes: (s.notes ?? []).filter((n) => n.id !== id),
+      })),
+
+    addBill: (input) =>
+      commit((s) => ({
+        bills: [
+          ...(s.bills ?? []),
+          { ...input, id: makeId("bill"), paidMonths: [] },
+        ],
+      })),
+
+    toggleBillForMonth: (id, monthPrefix) =>
+      commit((s) => ({
+        bills: (s.bills ?? []).map((b) => {
+          if (b.id !== id) return b;
+          const exists = b.paidMonths.includes(monthPrefix);
+          return {
+            ...b,
+            paidMonths: exists
+              ? b.paidMonths.filter((m) => m !== monthPrefix)
+              : [...b.paidMonths, monthPrefix],
+          };
+        }),
+      })),
+
+    deleteBill: (id) =>
+      commit((s) => ({
+        bills: (s.bills ?? []).filter((b) => b.id !== id),
+      })),
+
+    appendAssistantMessage: (role, text) =>
+      commit((s) => ({
+        assistantMessages: [
+          ...(s.assistantMessages ?? []).slice(-49),
+          {
+            id: makeId("asst"),
+            role,
+            text,
+            timestamp: new Date().toISOString(),
+          },
+        ],
+      })),
+
+    clearAssistantMessages: () =>
+      commit(() => ({
+        assistantMessages: [
+          {
+            id: makeId("asst"),
+            role: "assistant",
+            text: "Conversation cleared. Ready for your next command!",
+            timestamp: new Date().toISOString(),
+          },
+        ],
       })),
 
     updateSettings: (patch) =>
