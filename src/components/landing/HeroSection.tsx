@@ -1,9 +1,14 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, Play } from "lucide-react";
 import { APP_NAME } from "@/config/app";
+import { useActiveYear } from "@/store/ActiveYearContext";
 import { DeviceShowcase } from "@/components/landing/DeviceShowcase";
 
 export function HeroSection() {
+  const { activeYear } = useActiveYear();
+
   return (
     <section className="relative z-10 mx-auto max-w-[1360px] px-4 pt-12 pb-16 md:px-8 md:pt-16 md:pb-24">
       <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
@@ -13,7 +18,7 @@ export function HeroSection() {
           </p>
 
           <h1 className="font-heading mt-3 text-5xl leading-[1.03] text-[var(--text-primary)] sm:text-6xl lg:text-[66px]">
-            Make 2027
+            Make {activeYear}
             <span className="block text-[var(--accent-soft)]">your year.</span>
           </h1>
 

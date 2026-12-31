@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2, X } from "lucide-react";
+import { useActiveYear } from "@/store/ActiveYearContext";
 import { Goal } from "@/types/planner";
 
 interface GoalModalProps {
@@ -19,8 +20,10 @@ export function GoalModal({
   onSave,
   onDelete,
 }: GoalModalProps) {
+  const { activeYear } = useActiveYear();
+  const defaultTarget = `31 Dec ${activeYear}`;
   const [title, setTitle] = useState("");
-  const [targetDate, setTargetDate] = useState("31 Dec 2027");
+  const [targetDate, setTargetDate] = useState(defaultTarget);
   const [progress, setProgress] = useState(0);
   const [notes, setNotes] = useState("");
 
@@ -32,11 +35,11 @@ export function GoalModal({
       setNotes(goal.notes);
     } else {
       setTitle("");
-      setTargetDate("31 Dec 2027");
+      setTargetDate(`31 Dec ${activeYear}`);
       setProgress(0);
       setNotes("");
     }
-  }, [goal, open]);
+  }, [goal, open, activeYear]);
 
   useEffect(() => {
     if (!open) return;
@@ -54,7 +57,7 @@ export function GoalModal({
     if (!title.trim()) return;
     onSave({
       title: title.trim(),
-      targetDate: targetDate.trim() || "31 Dec 2027",
+      targetDate: targetDate.trim() || `31 Dec ${activeYear}`,
       progress: Math.max(0, Math.min(100, Number(progress) || 0)),
       notes: notes.trim(),
     });

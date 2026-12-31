@@ -5,6 +5,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { APP_NAME } from "@/config/app";
+import { ActiveYearProvider } from "@/store/ActiveYearContext";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import "./globals.css";
 
@@ -61,7 +62,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col selection:bg-[var(--accent-primary)] selection:text-white">
         <PwaRegistrar />
-        {children}
+        <ActiveYearProvider>{children}</ActiveYearProvider>
       </body>
     </html>
   );

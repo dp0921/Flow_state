@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { NavRouteId } from "@/config/app";
 import { guessCategory } from "@/lib/assistant";
+import { useActiveYear } from "@/store/ActiveYearContext";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
 import { UndoToastProvider } from "@/store/UndoToastContext";
@@ -41,6 +42,7 @@ export function AppShell() {
 
   const planner = useActivePlanner();
   const { isDemoMode, exitDemoMode } = usePlannerMode();
+  const { setActiveYear } = useActiveYear();
   const { user, setCloudModalOpen } = useCloudSync();
   const language = planner.settings.language ?? "en";
 
@@ -135,7 +137,11 @@ export function AppShell() {
             <TopToolbar
               activeRoute={activeRoute}
               selectedDate={planner.selectedDate}
-              onDateChange={planner.setSelectedDate}
+              onDateChange={(nextDate) => {
+                planner.setSelectedDate(nextDate);
+                const parsedYr = Number(nextDate.slice(0, 4));
+                if (Number.isFinite(parsedYr)) setActiveYear(parsedYr);
+              }}
               onOpenMobileMenu={() => setMobileOpen(true)}
               onOpenNewTask={() => openTaskModalForDate()}
               onOpenCommandPalette={() => setCmdkOpen(true)}

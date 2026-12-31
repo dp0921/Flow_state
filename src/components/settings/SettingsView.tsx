@@ -58,6 +58,9 @@ export function SettingsView() {
   const [importError, setImportError] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<PlannerDataPayload | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [simulatedSnapshot, setSimulatedSnapshot] = useState<string | null>(
+    null
+  );
 
   const showToast = (msg: string) => {
     setSavedNotice(msg);
@@ -107,11 +110,11 @@ export function SettingsView() {
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
         <div>
           <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-            Account & Storage
+            Account &amp; Storage
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
             {isDemoMode
-              ? "Demo Mode (In-memory sandbox)"
+              ? "Demo Mode (In-memory sandbox — your IndexedDB stores are untouched)"
               : user
               ? `Signed in as ${user.email} · ${
                   pendingConflict
@@ -124,7 +127,10 @@ export function SettingsView() {
                     ? `Cloud synced (${new Date(lastSyncedAt).toLocaleTimeString()})`
                     : "Cloud sync ready"
                 }`
-              : "Guest (Offline only · Stored locally in IndexedDB)"}
+              : "Guest (Offline-first · 100% local in client-side IndexedDB)"}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+            Daily execution runs 100% locally in client-side IndexedDB. &ldquo;Sign in with Email&rdquo; only creates an encrypted cloud backup snapshot.
           </p>
         </div>
 
@@ -364,11 +370,10 @@ export function SettingsView() {
         <div className="space-y-4 lg:col-span-6">
           <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
             <h3 className="font-heading text-2xl text-[var(--text-primary)]">
-              Your data
+              Local Backup &amp; Portability
             </h3>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Keep a local copy of your planner. Export your data for safe
-              keeping or restore from a JSON backup.
+              Serialize all IndexedDB stores into a timestamped JSON file, validate and restore from disk, or test safely in Demo Mode.
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
@@ -378,7 +383,7 @@ export function SettingsView() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export backup
+                Download Local JSON Backup
               </button>
 
               <button
@@ -387,8 +392,30 @@ export function SettingsView() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10"
               >
                 <Upload className="h-3.5 w-3.5" />
-                Restore from backup
+                Restore from File
               </button>
+
+              {isDemoMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const payload = extractPayload(planner);
+                    const json = JSON.stringify(payload);
+                    const check = validateBackupJSON(json);
+                    const kb = (new Blob([json]).size / 1024).toFixed(1);
+                    setSimulatedSnapshot(
+                      check.valid
+                        ? `Simulated v${payload.version} snapshot (${kb} KB · ${payload.habits.length} habits, ${payload.tasks.length} tasks, ${payload.projects.length} projects) — schema verified without touching IndexedDB.`
+                        : check.error ?? "Validation failed"
+                    );
+                    showToast("Simulated snapshot ✓");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/20"
+                >
+                  <History className="h-3.5 w-3.5" />
+                  Simulate Backup Snapshot
+                </button>
+              )}
 
               {canInstall && (
                 <button
@@ -436,6 +463,15 @@ export function SettingsView() {
                 Restore sample data
               </button>
             </div>
+
+            {simulatedSnapshot && (
+              <p
+                role="status"
+                className="mt-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
+              >
+                {simulatedSnapshot}
+              </p>
+            )}
 
             {importError && (
               <p

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
-import { Check, Plus, Receipt, Trash2 } from "lucide-react";
+import { format, subMonths } from "date-fns";
+import { Check, Download, Plus, Receipt, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { formatToolbarDate, parseLocalDateKey } from "@/lib/date";
 import {
   computeCategoryPercentages,
@@ -24,19 +24,35 @@ export function FinanceView() {
   const [billAmount, setBillAmount] = useState("");
   const [billDay, setBillDay] = useState("5");
 
+  const anchorDate = parseLocalDateKey(planner.selectedDate);
   const monthPrefix = planner.selectedDate.slice(0, 7);
-  const monthLabel = format(parseLocalDateKey(planner.selectedDate), "MMMM yyyy");
+  const prevMonthPrefix = format(subMonths(anchorDate, 1), "yyyy-MM");
+  const prevMonthLabel = format(subMonths(anchorDate, 1), "MMM");
+  const monthLabel = format(anchorDate, "MMMM yyyy");
   const baseSummary = computeMonthlyFinanceSummary(
     planner.transactions,
     monthPrefix,
     planner.settings.monthlyBudget
   );
+  const prevSummary = computeMonthlyFinanceSummary(
+    planner.transactions,
+    prevMonthPrefix,
+    planner.settings.monthlyBudget
+  );
 
   const bills = planner.bills ?? [];
   const paidBills = bills.filter((b) => b.paidMonths.includes(monthPrefix));
-  const paidBillsTotal = paidBills.reduce((sum, b) => sum + b.amount, 0);
+  // Avoid double-counting bills that already auto-inserted a ledger transaction
+  const legacyPaidBillsTotal = paidBills
+    .filter(
+      (b) =>
+        !planner.transactions.some(
+          (t) => t.id === `bill-tx-${b.id}-${monthPrefix}`
+        )
+    )
+    .reduce((sum, b) => sum + b.amount, 0);
 
-  const totalExpense = baseSummary.expense + paidBillsTotal;
+  const totalExpense = baseSummary.expense + legacyPaidBillsTotal;
   const remainingBudget = planner.settings.monthlyBudget - totalExpense;
   const utilizationPct =
     planner.settings.monthlyBudget > 0
@@ -45,6 +61,13 @@ export function FinanceView() {
           Math.round((totalExpense / planner.settings.monthlyBudget) * 100)
         )
       : 0;
+
+  const momDeltaPct =
+    prevSummary.expense > 0
+      ? Math.round(
+          ((totalExpense - prevSummary.expense) / prevSummary.expense) * 100
+        )
+      : null;
 
   const monthTransactions = planner.transactions
     .filter((t) => t.date.startsWith(monthPrefix))
@@ -57,8 +80,8 @@ export function FinanceView() {
     const key = tx.category || "Other";
     catTotals.set(key, (catTotals.get(key) ?? 0) + tx.amount);
   }
-  if (paidBillsTotal > 0) {
-    catTotals.set("Bills", (catTotals.get("Bills") ?? 0) + paidBillsTotal);
+  if (legacyPaidBillsTotal > 0) {
+    catTotals.set("Bills", (catTotals.get("Bills") ?? 0) + legacyPaidBillsTotal);
   }
   const categoryBreakdown = computeCategoryPercentages(
     Array.from(catTotals.entries())
@@ -68,6 +91,25 @@ export function FinanceView() {
 
   const sym = planner.settings.currencySymbol;
   const overBudget = remainingBudget < 0;
+
+  const handleExportCsv = () => {
+    const header = ["Date", "Title", "Type", "Category", "Amount"];
+    const escapeCell = (val: string | number) =>
+      `"${String(val).replace(/"/g, '""')}"`;
+    const rows = monthTransactions.map((tx) =>
+      [tx.date, tx.title, tx.type, tx.category, tx.amount]
+        .map(escapeCell)
+        .join(",")
+    );
+    const csv = [header.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `flow-state-finance-${monthPrefix}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleAddBill = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,10 +143,30 @@ export function FinanceView() {
             </div>
             <div className="flex items-center justify-between py-3">
               <dt className="text-[var(--text-secondary)]">
-                Expense{paidBillsTotal > 0 ? " + Paid bills" : ""}
+                Expense{paidBills.length > 0 ? " (incl. bills)" : ""}
               </dt>
-              <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(totalExpense, sym)}
+              <dd className="flex items-center gap-2">
+                {momDeltaPct !== null && (
+                  <span
+                    className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums ${
+                      momDeltaPct > 0
+                        ? "bg-rose-500/15 text-rose-300"
+                        : "bg-emerald-500/15 text-emerald-300"
+                    }`}
+                    title={`Month-over-month spend change vs ${prevMonthLabel}`}
+                  >
+                    {momDeltaPct > 0 ? (
+                      <TrendingUp className="h-3 w-3" />
+                    ) : (
+                      <TrendingDown className="h-3 w-3" />
+                    )}
+                    {momDeltaPct > 0 ? `+${momDeltaPct}%` : `${momDeltaPct}%`} vs{" "}
+                    {prevMonthLabel}
+                  </span>
+                )}
+                <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                  {formatCurrency(totalExpense, sym)}
+                </span>
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
@@ -157,21 +219,31 @@ export function FinanceView() {
 
         {/* Right: Transactions */}
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="font-heading text-2xl text-[var(--text-primary)]">
               Transactions
             </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingTx(null);
-                setModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-white/10"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-white/10"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTx(null);
+                  setModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-white/10"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add
+              </button>
+            </div>
           </div>
 
           {monthTransactions.length === 0 ? (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { APP_NAME, NAV_ITEMS, THEMES, ThemeId } from "@/config/app";
+import { useActiveYear } from "@/store/ActiveYearContext";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { HabitFlowerIcon } from "@/components/habits/HabitFlowerIcon";
@@ -25,6 +26,7 @@ const MODULE_TABS: { id: ShowcaseTab; label: string }[] = [
  */
 export function DeviceShowcase() {
   const planner = useActivePlanner();
+  const { activeYear } = useActiveYear();
   const [activeTab, setActiveTab] = useState<ShowcaseTab>("overview");
   const [previewTheme, setPreviewTheme] = useState<ThemeId>("midnight");
 
@@ -326,7 +328,7 @@ export function DeviceShowcase() {
                   <p className="mt-2 text-sm text-[var(--text-primary)]">
                     &ldquo;
                     {todayJournal?.mindText ??
-                      "A fresh start for 2027. Making space for what matters."}
+                      `A fresh start for ${activeYear}. Making space for what matters.`}
                     &rdquo;
                   </p>
                   <div className="mt-3 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-secondary)]">
@@ -341,7 +343,7 @@ export function DeviceShowcase() {
               <div className="space-y-3">
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <p className="font-heading mb-3 text-lg text-[var(--text-primary)]">
-                    Reading shelf · 2027
+                    Reading shelf · {activeYear}
                   </p>
                   <div className="space-y-2.5">
                     {planner.books.map((book) => (

@@ -1,14 +1,19 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { APP_BADGE, APP_NAME } from "@/config/app";
+import { APP_NAME, getAppBadge } from "@/config/app";
+import { useActiveYear } from "@/store/ActiveYearContext";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export function LandingNav() {
+  const { activeYear } = useActiveYear();
+
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[#081627]/75 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 md:px-8">
         <Link href="/" className="rounded-xl focus-visible:outline-2">
-          <BrandLogo size="md" badge={APP_BADGE} />
+          <BrandLogo size="md" badge={getAppBadge(activeYear)} />
         </Link>
 
         <nav className="flex items-center gap-3 md:gap-6" aria-label="Landing navigation">

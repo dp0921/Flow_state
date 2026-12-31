@@ -4,6 +4,10 @@ import { addDays, format, startOfWeek } from "date-fns";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { parseLocalDateKey, toLocalDateKey } from "@/lib/date";
 import { Task } from "@/types/planner";
+import {
+  BacklogItem,
+  DRAG_BACKLOG_MIME,
+} from "@/components/schedule/MilestonesBacklogDrawer";
 
 interface WeekViewProps {
   selectedDate: string;
@@ -12,6 +16,7 @@ interface WeekViewProps {
   onToggleTask: (id: string) => void;
   onDeleteTask: (id: string) => void;
   onQuickAdd: (date: string) => void;
+  onDropBacklogItem?: (date: string, item: BacklogItem) => void;
 }
 
 export function WeekView({
@@ -21,6 +26,7 @@ export function WeekView({
   onToggleTask,
   onDeleteTask,
   onQuickAdd,
+  onDropBacklogItem,
 }: WeekViewProps) {
   const anchor = parseLocalDateKey(selectedDate);
   const monday = startOfWeek(anchor, { weekStartsOn: 1 });
@@ -54,6 +60,18 @@ export function WeekView({
           return (
             <div
               key={day.key}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                if (!onDropBacklogItem) return;
+                const raw = e.dataTransfer.getData(DRAG_BACKLOG_MIME);
+                if (!raw) return;
+                try {
+                  const item = JSON.parse(raw) as BacklogItem;
+                  onDropBacklogItem(day.key, item);
+                } catch {
+                  // Ignore invalid drop payload
+                }
+              }}
               className={`flex min-h-[140px] flex-col justify-between rounded-2xl border p-3 transition-colors md:min-h-[250px] ${
                 isToday
                   ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/15"

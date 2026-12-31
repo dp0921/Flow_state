@@ -11,6 +11,7 @@ import {
 import { guessGroceryAisle } from "@/lib/assistant";
 import { formatToolbarDate, shiftDateKey } from "@/lib/date";
 import { formatItemCount } from "@/lib/formatters";
+import { inferAisle, splitMealIngredients } from "@/lib/mealIngredients";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { GroceryAisle } from "@/types/planner";
@@ -40,6 +41,43 @@ export function GroceriesMealsView() {
   const weekDays = Array.from({ length: 7 }, (_, i) => shiftDateKey(mondayKey, i));
 
   const mealPlans = planner.mealPlans ?? [];
+  const [mealPushNotice, setMealPushNotice] = useState<string | null>(null);
+
+  const pushMealsToGroceries = (daysToPush: typeof weekDays) => {
+    const existingNames = new Set(
+      groceries.map((g) => g.name.trim().toLowerCase())
+    );
+    const addedNames: string[] = [];
+
+    for (const dateKey of daysToPush) {
+      const row = mealPlans.find((m) => m.date === dateKey);
+      if (!row) continue;
+      const texts = [row.breakfast, row.lunch, row.dinner, row.snack].filter(
+        Boolean
+      );
+      for (const meal of texts) {
+        for (const ingredient of splitMealIngredients(meal)) {
+          const normalized = ingredient.toLowerCase();
+          if (existingNames.has(normalized)) continue;
+          existingNames.add(normalized);
+          planner.addGrocery({
+            name: ingredient,
+            qty: "1",
+            category: inferAisle(ingredient),
+            done: false,
+          });
+          addedNames.push(ingredient);
+        }
+      }
+    }
+
+    setMealPushNotice(
+      addedNames.length > 0
+        ? `Sent ${addedNames.length} ingredient${addedNames.length === 1 ? "" : "s"} to Groceries ✓`
+        : "All meal ingredients are already in Groceries."
+    );
+    window.setTimeout(() => setMealPushNotice(null), 3000);
+  };
 
   const handleAddGrocery = (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,20 +274,39 @@ export function GroceriesMealsView() {
               Type directly into any meal cell — changes save automatically.
             </p>
           </div>
-          <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-            Week of {formatToolbarDate(mondayKey)}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {mealPushNotice && (
+              <span
+                role="status"
+                className="rounded-xl border border-[var(--status-success)]/40 bg-[var(--status-success)]/15 px-2.5 py-1 text-[11px] font-medium text-[var(--status-success)]"
+              >
+                {mealPushNotice}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => pushMealsToGroceries(weekDays)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-soft)]/40 bg-[var(--accent-primary)]/15 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--accent-primary)]/25"
+            >
+              <ShoppingBasket className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
+              Send Ingredients to Groceries
+            </button>
+            <span className="tabular-nums text-xs text-[var(--text-secondary)]">
+              Week of {formatToolbarDate(mondayKey)}
+            </span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[740px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--border-subtle)] text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                 <th className="py-2.5 pr-3">Day</th>
                 <th className="py-2.5 px-2">Breakfast</th>
                 <th className="py-2.5 px-2">Lunch</th>
                 <th className="py-2.5 px-2">Dinner</th>
-                <th className="py-2.5 pl-2">Snack</th>
+                <th className="py-2.5 px-2">Snack</th>
+                <th className="py-2.5 pl-2 text-right">Groceries</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -287,6 +344,17 @@ export function GroceriesMealsView() {
                         />
                       </td>
                     ))}
+                    <td className="pl-2 py-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => pushMealsToGroceries([dateKey])}
+                        title={`Send ${formatToolbarDate(dateKey)} ingredients to Groceries`}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-subtle)] bg-white/5 px-2 py-1 text-[10.5px] font-medium text-[var(--accent-soft)] hover:bg-white/10"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Push
+                      </button>
+                    </td>
                   </tr>
                 );
               })}

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Pause, Play, RotateCcw, SunMoon, Volume2, VolumeX } from "lucide-react";
 import { LanguageCode } from "@/config/app";
 import { playChime } from "@/lib/audio";
 import { formatBannerDate } from "@/lib/date";
 import { getFlowerColor } from "@/components/habits/HabitFlowerIcon";
-import { Habit } from "@/types/planner";
+import { Book, Habit } from "@/types/planner";
 
 type SkyPhase = "sunrise" | "day" | "sunset" | "night";
 type SkyMode = "auto" | SkyPhase;
@@ -135,14 +135,19 @@ interface NightGardenBannerProps {
   userName: string;
   upNextLabel: string;
   habits: Habit[];
+  books?: Book[];
   completedHabitIds: string[];
   isDemoMode: boolean;
   onToggleDemo: () => void;
   onPlanWeek: () => void;
   onToggleHabit?: (habitId: string) => void;
+  onChangeLinkedTarget?: (value: string) => void;
+  onFocusComplete?: (linkedTarget: string) => void;
   externalFocusTrigger?: number;
   externalFocusMinutes?: number;
   language?: LanguageCode;
+  showFocusTimer?: boolean;
+  showHabitGarden?: boolean;
 }
 
 const FOCUS_PRESETS = [15, 25, 45, 60] as const;
@@ -153,14 +158,19 @@ export function NightGardenBanner({
   userName,
   upNextLabel,
   habits,
+  books = [],
   completedHabitIds,
   isDemoMode,
   onToggleDemo,
   onPlanWeek,
   onToggleHabit,
+  onChangeLinkedTarget,
+  onFocusComplete,
   externalFocusTrigger = 0,
   externalFocusMinutes,
   language = "en",
+  showFocusTimer = true,
+  showHabitGarden = true,
 }: NightGardenBannerProps) {
   const gardenSlots = habits.slice(0, 6);
   const [greeting, setGreeting] = useState("Good evening");
@@ -171,11 +181,13 @@ export function NightGardenBanner({
   const [boatOffset, setBoatOffset] = useState(0);
   const [cabinLampOverride, setCabinLampOverride] = useState<boolean | null>(null);
 
-  // Interactive Focus / Pomodoro timer with presets & Web Audio chime
+  // Interactive Focus / Pomodoro timer with presets, link target, & Web Audio chime
   const [presetMinutes, setPresetMinutes] = useState<number>(25);
   const [focusSeconds, setFocusSeconds] = useState(DEFAULT_FOCUS_SECONDS);
   const [focusRunning, setFocusRunning] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [linkedTarget, setLinkedTarget] = useState<string>("");
+  const completedTickRef = useRef(false);
 
   useEffect(() => {
     const syncClock = () => {
@@ -200,11 +212,13 @@ export function NightGardenBanner({
 
   useEffect(() => {
     if (!focusRunning) return;
+    completedTickRef.current = false;
     const id = window.setInterval(() => {
       setFocusSeconds((prev) => {
         if (prev <= 1) {
           setFocusRunning(false);
           if (soundEnabled) playChime();
+          completedTickRef.current = true;
           return 0;
         }
         return prev - 1;
@@ -212,6 +226,15 @@ export function NightGardenBanner({
     }, 1000);
     return () => window.clearInterval(id);
   }, [focusRunning, soundEnabled]);
+
+  useEffect(() => {
+    if (focusSeconds === 0 && !focusRunning && completedTickRef.current) {
+      completedTickRef.current = false;
+      if (linkedTarget && onFocusComplete) {
+        onFocusComplete(linkedTarget);
+      }
+    }
+  }, [focusSeconds, focusRunning, linkedTarget, onFocusComplete]);
 
   const activePhase: SkyPhase = skyMode === "auto" ? autoPhase : skyMode;
   const sky = SKY_THEMES[activePhase];
@@ -422,77 +445,102 @@ export function NightGardenBanner({
               </span>
             </button>
 
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/65 px-2.5 py-1.5 backdrop-blur-md">
-              <button
-                type="button"
-                onClick={() => setFocusRunning((r) => !r)}
-                aria-label={focusRunning ? "Pause focus timer" : "Start focus timer"}
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-white hover:bg-[var(--accent-primary-hover)]"
-              >
-                {focusRunning ? (
-                  <Pause className="h-3.5 w-3.5" />
-                ) : (
-                  <Play className="h-3.5 w-3.5 ml-0.5 fill-current" />
-                )}
-              </button>
-              <div className="pr-1">
-                <span className="block text-[9.5px] font-semibold uppercase tracking-wider text-[var(--accent-soft)] leading-none">
-                  Focus
-                </span>
-                <span className="tabular-nums text-xs font-semibold text-white">
-                  {mins}:{secs}
-                </span>
-              </div>
-              <div className="hidden items-center gap-0.5 sm:flex" role="group" aria-label="Focus presets">
-                {FOCUS_PRESETS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => {
-                      setFocusRunning(false);
-                      setPresetMinutes(p);
-                      setFocusSeconds(p * 60);
+            {showFocusTimer && (
+              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/65 px-2.5 py-1.5 backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => setFocusRunning((r) => !r)}
+                  aria-label={focusRunning ? "Pause focus timer" : "Start focus timer"}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-white hover:bg-[var(--accent-primary-hover)]"
+                >
+                  {focusRunning ? (
+                    <Pause className="h-3.5 w-3.5" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5 ml-0.5 fill-current" />
+                  )}
+                </button>
+                <div className="pr-1">
+                  <span className="block text-[9.5px] font-semibold uppercase tracking-wider text-[var(--accent-soft)] leading-none">
+                    Focus
+                  </span>
+                  <span className="tabular-nums text-xs font-semibold text-white">
+                    {mins}:{secs}
+                  </span>
+                </div>
+                <div className="hidden items-center gap-0.5 sm:flex" role="group" aria-label="Focus presets">
+                  {FOCUS_PRESETS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => {
+                        setFocusRunning(false);
+                        setPresetMinutes(p);
+                        setFocusSeconds(p * 60);
+                      }}
+                      aria-pressed={presetMinutes === p}
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                        presetMinutes === p
+                          ? "bg-white/20 text-white"
+                          : "text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+                {(habits.length > 0 || books.length > 0) && (
+                  <select
+                    value={linkedTarget}
+                    onChange={(e) => {
+                      setLinkedTarget(e.target.value);
+                      onChangeLinkedTarget?.(e.target.value);
                     }}
-                    aria-pressed={presetMinutes === p}
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
-                      presetMinutes === p
-                        ? "bg-white/20 text-white"
-                        : "text-slate-300 hover:bg-white/10"
-                    }`}
+                    aria-label="Link focus timer to Habit or Book"
+                    className="max-w-[130px] rounded-md border border-white/15 bg-slate-900/80 px-1.5 py-0.5 text-[10px] text-slate-200 focus:outline-none"
                   >
-                    {p}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !soundEnabled;
-                  setSoundEnabled(next);
-                  if (next) playChime();
-                }}
-                aria-label={soundEnabled ? "Mute focus chime" : "Enable focus chime"}
-                title={soundEnabled ? "Chime enabled (click to test/mute)" : "Chime muted"}
-                className="rounded-md p-1 text-slate-300 hover:bg-white/10 hover:text-white"
-              >
-                {soundEnabled ? (
-                  <Volume2 className="h-3 w-3" />
-                ) : (
-                  <VolumeX className="h-3 w-3" />
+                    <option value="">Link: None</option>
+                    {habits.map((h) => (
+                      <option key={h.id} value={`habit:${h.id}`}>
+                        Habit: {h.title}
+                      </option>
+                    ))}
+                    {books.map((b) => (
+                      <option key={b.id} value={`book:${b.id}`}>
+                        Book: {b.title}
+                      </option>
+                    ))}
+                  </select>
                 )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFocusRunning(false);
-                  setFocusSeconds(presetMinutes * 60);
-                }}
-                aria-label="Reset focus timer"
-                className="rounded-md p-1 text-slate-300 hover:bg-white/10 hover:text-white"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !soundEnabled;
+                    setSoundEnabled(next);
+                    if (next) playChime();
+                  }}
+                  aria-label={soundEnabled ? "Mute focus chime" : "Enable focus chime"}
+                  title={soundEnabled ? "Chime enabled (click to test/mute)" : "Chime muted"}
+                  className="rounded-md p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-3 w-3" />
+                  ) : (
+                    <VolumeX className="h-3 w-3" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFocusRunning(false);
+                    setFocusSeconds(presetMinutes * 60);
+                  }}
+                  aria-label="Reset focus timer"
+                  className="rounded-md p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </button>
+              </div>
+            )}
 
             {!isDemoMode && (
               <button
@@ -517,71 +565,73 @@ export function NightGardenBanner({
         </div>
 
         {/* 6-slot interactive flower garden + bloom counter */}
-        <div className="mt-1 flex flex-wrap items-end justify-between gap-4 pt-2">
-          <div
-            className="pointer-events-auto flex items-end gap-4 sm:gap-8"
-            aria-label="Interactive daily habit garden"
-          >
-            {gardenSlots.map((habit) => {
-              const bloomed = completedHabitIds.includes(habit.id);
-              const petalColor = getFlowerColor(habit.colorToken);
-              return (
-                <button
-                  key={habit.id}
-                  type="button"
-                  onClick={() => onToggleHabit?.(habit.id)}
-                  aria-pressed={bloomed}
-                  title={`${habit.title} (${bloomed ? "Bloomed — tap to undo" : "Sprout — tap to bloom"})`}
-                  className="group flex flex-col items-center rounded-lg p-1 transition-transform hover:-translate-y-1 active:scale-95"
-                >
-                  <svg
-                    width="26"
-                    height="28"
-                    viewBox="0 0 26 28"
-                    fill="none"
-                    className={`transition-transform duration-300 ${
-                      bloomed ? "scale-105" : "scale-95 opacity-85 group-hover:opacity-100"
-                    }`}
+        {showHabitGarden && (
+          <div className="mt-1 flex flex-wrap items-end justify-between gap-4 pt-2">
+            <div
+              className="pointer-events-auto flex items-end gap-4 sm:gap-8"
+              aria-label="Interactive daily habit garden"
+            >
+              {gardenSlots.map((habit) => {
+                const bloomed = completedHabitIds.includes(habit.id);
+                const petalColor = getFlowerColor(habit.colorToken);
+                return (
+                  <button
+                    key={habit.id}
+                    type="button"
+                    onClick={() => onToggleHabit?.(habit.id)}
+                    aria-pressed={bloomed}
+                    title={`${habit.title} (${bloomed ? "Bloomed — tap to undo" : "Sprout — tap to bloom"})`}
+                    className="group flex flex-col items-center rounded-lg p-1 transition-transform hover:-translate-y-1 active:scale-95"
                   >
-                    <path
-                      d="M13 26 V13"
-                      stroke="#4ade80"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M13 21 C10 21 8 19 8 16.5 C10.8 16.5 13 18.5 13 21 Z"
-                      fill="#4ade80"
-                    />
-                    <path
-                      d="M13 19 C16 19 18 17 18 14.5 C15.2 14.5 13 16.5 13 19 Z"
-                      fill="#22c55e"
-                    />
-                    {bloomed && (
-                      <g>
-                        <circle cx="13" cy="5.5" r="2.8" fill={petalColor} />
-                        <circle cx="17.5" cy="8.5" r="2.8" fill={petalColor} />
-                        <circle cx="15.8" cy="13.2" r="2.8" fill={petalColor} />
-                        <circle cx="10.2" cy="13.2" r="2.8" fill={petalColor} />
-                        <circle cx="8.5" cy="8.5" r="2.8" fill={petalColor} />
-                        <circle cx="13" cy="9.7" r="2.4" fill="#fde047" />
-                      </g>
-                    )}
-                  </svg>
-                </button>
-              );
-            })}
-          </div>
+                    <svg
+                      width="26"
+                      height="28"
+                      viewBox="0 0 26 28"
+                      fill="none"
+                      className={`transition-transform duration-300 ${
+                        bloomed ? "scale-105" : "scale-95 opacity-85 group-hover:opacity-100"
+                      }`}
+                    >
+                      <path
+                        d="M13 26 V13"
+                        stroke="#4ade80"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M13 21 C10 21 8 19 8 16.5 C10.8 16.5 13 18.5 13 21 Z"
+                        fill="#4ade80"
+                      />
+                      <path
+                        d="M13 19 C16 19 18 17 18 14.5 C15.2 14.5 13 16.5 13 19 Z"
+                        fill="#22c55e"
+                      />
+                      {bloomed && (
+                        <g>
+                          <circle cx="13" cy="5.5" r="2.8" fill={petalColor} />
+                          <circle cx="17.5" cy="8.5" r="2.8" fill={petalColor} />
+                          <circle cx="15.8" cy="13.2" r="2.8" fill={petalColor} />
+                          <circle cx="10.2" cy="13.2" r="2.8" fill={petalColor} />
+                          <circle cx="8.5" cy="8.5" r="2.8" fill={petalColor} />
+                          <circle cx="13" cy="9.7" r="2.4" fill="#fde047" />
+                        </g>
+                      )}
+                    </svg>
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/60 px-3 py-1 text-[11px] text-slate-200 backdrop-blur-xs">
-            <span className="h-2 w-2 rounded-full bg-[var(--status-success)]" />
-            <span>
-              Habit garden:{" "}
-              <strong className="tabular-nums text-white">{bloomedCount}</strong>{" "}
-              of {gardenSlots.length} blooming
-            </span>
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/60 px-3 py-1 text-[11px] text-slate-200 backdrop-blur-xs">
+              <span className="h-2 w-2 rounded-full bg-[var(--status-success)]" />
+              <span>
+                Habit garden:{" "}
+                <strong className="tabular-nums text-white">{bloomedCount}</strong>{" "}
+                of {gardenSlots.length} blooming
+              </span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );

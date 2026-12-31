@@ -69,8 +69,16 @@ export interface PlannerStoreState extends PlannerDataPayload {
   updateTransaction: (id: string, patch: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => void;
 
-  addProject: (input: Omit<Project, "id">) => void;
+  addProject: (input: Omit<Project, "id">) => string;
+  updateProject: (id: string, patch: Partial<Omit<Project, "id">>) => void;
+  deleteProject: (id: string) => void;
+  addProjectMilestone: (
+    projectId: string,
+    title: string,
+    targetDate?: string
+  ) => void;
   toggleProjectMilestone: (projectId: string, milestoneId: string) => void;
+  deleteProjectMilestone: (projectId: string, milestoneId: string) => void;
 
   // Extended interactive modules from PDF blueprint
   addScheduleBlock: (input: Omit<ScheduleBlock, "id">) => void;
@@ -433,24 +441,121 @@ export function createPlannerSlice(
         transactions: s.transactions.filter((t) => t.id !== id),
       })),
 
-    addProject: (input) =>
+    addProject: (input) => {
+      const id = makeId("proj");
       commit((s) => ({
-        projects: [...s.projects, { ...input, id: makeId("proj") }],
+        projects: [...s.projects, { ...input, id }],
+      }));
+      return id;
+    },
+
+    updateProject: (id, patch) =>
+      commit((s) => ({
+        projects: s.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
       })),
 
-    toggleProjectMilestone: (projectId, milestoneId) =>
+    deleteProject: (id) =>
       commit((s) => ({
-        projects: s.projects.map((p) =>
-          p.id === projectId
-            ? {
-                ...p,
-                milestones: p.milestones.map((m) =>
-                  m.id === milestoneId ? { ...m, completed: !m.completed } : m
-                ),
-              }
-            : p
-        ),
+        projects: s.projects.filter((p) => p.id !== id),
+        tasks: s.tasks.filter((t) => t.projectId !== id),
       })),
+
+    addProjectMilestone: (projectId, title, targetDate) =>
+      commit((s) => {
+        const cleanTitle = title.trim();
+        if (!cleanTitle) return {};
+        const msId = makeId("ms");
+        const taskId = makeId("task");
+        const taskDate =
+          targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate.trim())
+            ? targetDate.trim()
+            : s.selectedDate;
+        return {
+          tasks: [
+            ...s.tasks,
+            {
+              id: taskId,
+              title: cleanTitle,
+              date: taskDate,
+              time: "10:00",
+              completed: false,
+              projectId,
+              category: "work",
+              priority: 2,
+            },
+          ],
+          projects: s.projects.map((p) =>
+            p.id === projectId
+              ? {
+                  ...p,
+                  milestones: [
+                    ...p.milestones,
+                    {
+                      id: msId,
+                      title: cleanTitle,
+                      completed: false,
+                      linkedTaskId: taskId,
+                      targetDate: targetDate?.trim() || undefined,
+                    },
+                  ],
+                }
+              : p
+          ),
+        };
+      }),
+
+    toggleProjectMilestone: (projectId, milestoneId) =>
+      commit((s) => {
+        const proj = s.projects.find((p) => p.id === projectId);
+        const targetMs = proj?.milestones.find((m) => m.id === milestoneId);
+        const linkedTask = targetMs?.linkedTaskId
+          ? s.tasks.find((t) => t.id === targetMs.linkedTaskId)
+          : undefined;
+        const nextCompleted = linkedTask
+          ? !linkedTask.completed
+          : !(targetMs?.completed ?? false);
+
+        return {
+          projects: s.projects.map((p) =>
+            p.id === projectId
+              ? {
+                  ...p,
+                  milestones: p.milestones.map((m) =>
+                    m.id === milestoneId
+                      ? { ...m, completed: nextCompleted }
+                      : m
+                  ),
+                }
+              : p
+          ),
+          tasks: targetMs?.linkedTaskId
+            ? s.tasks.map((t) =>
+                t.id === targetMs.linkedTaskId
+                  ? { ...t, completed: nextCompleted }
+                  : t
+              )
+            : s.tasks,
+        };
+      }),
+
+    deleteProjectMilestone: (projectId, milestoneId) =>
+      commit((s) => {
+        const proj = s.projects.find((p) => p.id === projectId);
+        const targetMs = proj?.milestones.find((m) => m.id === milestoneId);
+        return {
+          projects: s.projects.map((p) =>
+            p.id === projectId
+              ? {
+                  ...p,
+                  milestones: p.milestones.filter((m) => m.id !== milestoneId),
+                }
+              : p
+          ),
+          tasks: targetMs?.linkedTaskId
+            ? s.tasks.filter((t) => t.id !== targetMs.linkedTaskId)
+            : s.tasks,
+        };
+      }),
 
     addScheduleBlock: (input) =>
       commit((s) => ({
@@ -620,18 +725,43 @@ export function createPlannerSlice(
       })),
 
     toggleBillForMonth: (id, monthPrefix) =>
-      commit((s) => ({
-        bills: (s.bills ?? []).map((b) => {
-          if (b.id !== id) return b;
-          const exists = b.paidMonths.includes(monthPrefix);
-          return {
-            ...b,
-            paidMonths: exists
-              ? b.paidMonths.filter((m) => m !== monthPrefix)
-              : [...b.paidMonths, monthPrefix],
-          };
-        }),
-      })),
+      commit((s) => {
+        const bill = (s.bills ?? []).find((b) => b.id === id);
+        if (!bill) return {};
+        const exists = bill.paidMonths.includes(monthPrefix);
+        const autoTxId = `bill-tx-${id}-${monthPrefix}`;
+        const dayStr = String(Math.max(1, Math.min(28, bill.dueDay))).padStart(
+          2,
+          "0"
+        );
+
+        return {
+          bills: (s.bills ?? []).map((b) => {
+            if (b.id !== id) return b;
+            return {
+              ...b,
+              paidMonths: exists
+                ? b.paidMonths.filter((m) => m !== monthPrefix)
+                : [...b.paidMonths, monthPrefix],
+            };
+          }),
+          transactions: exists
+            ? s.transactions.filter((t) => t.id !== autoTxId)
+            : s.transactions.some((t) => t.id === autoTxId)
+            ? s.transactions
+            : [
+                {
+                  id: autoTxId,
+                  title: `${bill.title} (Recurring bill)`,
+                  date: `${monthPrefix}-${dayStr}`,
+                  type: "expense",
+                  category: "Bills",
+                  amount: bill.amount,
+                },
+                ...s.transactions,
+              ],
+        };
+      }),
 
     deleteBill: (id) =>
       commit((s) => ({

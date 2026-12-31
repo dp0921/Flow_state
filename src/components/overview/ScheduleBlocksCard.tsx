@@ -11,13 +11,21 @@ import {
 import { guessCategory } from "@/lib/assistant";
 import { getDictionary } from "@/lib/i18n";
 import { useUndoToast } from "@/store/UndoToastContext";
-import { ScheduleBlock } from "@/types/planner";
+import { Book, Goal, Project, ScheduleBlock } from "@/types/planner";
+import {
+  BacklogItem,
+  DRAG_BACKLOG_MIME,
+  MilestonesBacklogDrawer,
+} from "@/components/schedule/MilestonesBacklogDrawer";
 
 interface ScheduleBlocksCardProps {
   selectedDate: string;
   blocks: ScheduleBlock[];
   categoryColors: CategoryColorMap;
   language?: LanguageCode;
+  projects?: Project[];
+  goals?: Goal[];
+  books?: Book[];
   onAddBlock: (input: Omit<ScheduleBlock, "id">) => void;
   onToggleBlock: (id: string) => void;
   onDeleteBlock: (id: string) => void;
@@ -28,6 +36,9 @@ export function ScheduleBlocksCard({
   blocks,
   categoryColors,
   language = "en",
+  projects = [],
+  goals = [],
+  books = [],
   onAddBlock,
   onToggleBlock,
   onDeleteBlock,
@@ -60,8 +71,31 @@ export function ScheduleBlocksCard({
     setTitleInput("");
   };
 
+  const handlePlaceBacklog = (item: BacklogItem) => {
+    onAddBlock({
+      date: selectedDate,
+      time: timeInput || "15:00",
+      title: item.title,
+      category: item.category,
+      completed: false,
+    });
+  };
+
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+    <section
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        const raw = e.dataTransfer.getData(DRAG_BACKLOG_MIME);
+        if (!raw) return;
+        try {
+          const item = JSON.parse(raw) as BacklogItem;
+          handlePlaceBacklog(item);
+        } catch {
+          // Ignore malformed drop payload
+        }
+      }}
+      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5"
+    >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-[var(--accent-soft)]" />
@@ -202,6 +236,14 @@ export function ScheduleBlocksCard({
           </select>
         </div>
       </form>
+
+      <MilestonesBacklogDrawer
+        projects={projects}
+        goals={goals}
+        books={books}
+        actionLabel="Schedule"
+        onPlaceItem={handlePlaceBacklog}
+      />
     </section>
   );
 }

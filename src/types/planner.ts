@@ -99,11 +99,19 @@ export interface Transaction {
   amount: number;
 }
 
+export type ProjectStatus =
+  | "not_started"
+  | "active"
+  | "blocked"
+  | "completed"
+  | "paused";
+
 export interface ProjectMilestone {
   id: string;
   title: string;
   completed: boolean;
   linkedTaskId?: string;
+  targetDate?: string;
 }
 
 export interface Project {
@@ -111,7 +119,8 @@ export interface Project {
   title: string;
   description: string;
   targetDate: string;
-  status: "active" | "completed" | "paused";
+  status: ProjectStatus;
+  archived?: boolean;
   milestones: ProjectMilestone[];
   priority?: 1 | 2 | 3;
 }

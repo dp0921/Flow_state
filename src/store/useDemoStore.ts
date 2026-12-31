@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { DEFAULT_DATE_ISO } from "@/config/app";
 import { createSampleData } from "@/config/sampleData";
 import {
   createPlannerSlice,
@@ -28,7 +29,7 @@ export const useDemoStore = create<DemoPlannerStore>((set, get) => ({
       ...sample,
       hydrated: true,
       saveState: "saved",
-      selectedDate: "2027-01-04",
+      selectedDate: DEFAULT_DATE_ISO,
     });
   },
 }));

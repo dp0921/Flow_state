@@ -1,13 +1,18 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { APP_BADGE, APP_NAME } from "@/config/app";
+import { APP_NAME, getAppBadge } from "@/config/app";
+import { useActiveYear } from "@/store/ActiveYearContext";
 
 export function ClosingSection() {
+  const { activeYear } = useActiveYear();
+
   return (
     <section className="relative z-10 mx-auto max-w-5xl px-4 py-16 text-center md:px-8 md:py-24">
       <div className="rounded-3xl border border-[var(--accent-soft)]/25 bg-[var(--bg-card)]/90 px-6 py-12 shadow-[0_24px_80px_-20px_rgba(67,98,195,0.45)] md:px-12 md:py-16">
         <p className="text-[11px] font-semibold tracking-[0.18em] text-[var(--accent-soft)]">
-          {APP_NAME.toUpperCase()} {APP_BADGE}
+          {APP_NAME.toUpperCase()} {getAppBadge(activeYear)}
         </p>
         <h2 className="font-heading mt-3 text-4xl text-[var(--text-primary)] sm:text-5xl">
           Your life, in balance.

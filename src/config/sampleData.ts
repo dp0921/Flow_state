@@ -1,4 +1,5 @@
 import {
+  CURRENT_YEAR,
   DEFAULT_CATEGORY_COLORS,
   DEFAULT_DATE_ISO,
 } from "@/config/app";
@@ -17,7 +18,7 @@ import {
   WorkoutEntry,
 } from "@/types/planner";
 
-/** Build realistic historical habit logs prior to 2027-01-04 for the 84-day heatmap. */
+/** Build realistic historical habit logs prior to DEFAULT_DATE_ISO for the 84-day heatmap. */
 function buildSampleHabitLogs(): DailyHabitLog[] {
   const logs: DailyHabitLog[] = [
     {
@@ -115,49 +116,49 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
     ],
     mealPlans: [
       {
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         breakfast: "Oats with banana & chia",
         lunch: "Paneer spinach bowl",
         dinner: "Roasted veggies & dal",
         snack: "Handful of almonds",
       },
       {
-        date: "2027-01-05",
+        date: `${CURRENT_YEAR}-01-05`,
         breakfast: "Avocado sourdough toast",
         lunch: "Chickpea grain salad",
         dinner: "Tofu vegetable stir-fry",
         snack: "Yogurt & berries",
       },
       {
-        date: "2027-01-06",
+        date: `${CURRENT_YEAR}-01-06`,
         breakfast: "Berry protein smoothie",
         lunch: "Leftover stir-fry",
         dinner: "Tomato basil soup & toast",
         snack: "Green tea & fruit",
       },
       {
-        date: "2027-01-07",
+        date: `${CURRENT_YEAR}-01-07`,
         breakfast: "Masala omelette & greens",
         lunch: "Quinoa avocado bowl",
         dinner: "Homemade pesto pasta",
         snack: "Roasted chickpeas",
       },
       {
-        date: "2027-01-08",
+        date: `${CURRENT_YEAR}-01-08`,
         breakfast: "Oat milk latte & oats",
         lunch: "Mediterranean wrap",
         dinner: "Simple khichdi & curd",
         snack: "Dark chocolate square",
       },
       {
-        date: "2027-01-09",
+        date: `${CURRENT_YEAR}-01-09`,
         breakfast: "Poha with peanuts",
         lunch: "Farmers' market bowl",
         dinner: "Weekend family dinner",
         snack: "Citrus slices",
       },
       {
-        date: "2027-01-10",
+        date: `${CURRENT_YEAR}-01-10`,
         breakfast: "Slow Sunday pancakes",
         lunch: "Herb soup & salad",
         dinner: "Prep bowls for the week",
@@ -227,7 +228,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
     workouts: [
       {
         id: "wk-1",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         title: "Morning yoga",
         minutes: 30,
         time: "08:00",
@@ -235,7 +236,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
       },
       {
         id: "wk-2",
-        date: "2027-01-03",
+        date: `${CURRENT_YEAR}-01-03`,
         title: "Evening walk",
         minutes: 40,
         time: "18:00",
@@ -243,7 +244,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
       },
       {
         id: "wk-3",
-        date: "2027-01-02",
+        date: `${CURRENT_YEAR}-01-02`,
         title: "Strength training",
         minutes: 45,
         time: "17:30",
@@ -251,7 +252,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
       },
       {
         id: "wk-4",
-        date: "2026-12-30",
+        date: `${CURRENT_YEAR - 1}-12-30`,
         title: "Easy run",
         minutes: 30,
         time: "07:30",
@@ -271,19 +272,19 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
         id: "note-1",
         title: "Ideas for the week",
         body: "Keep mornings slow and screen-free for the first 30 minutes.\n\nFinish one focused sprint before noon every day.",
-        updatedAt: "2027-01-04T09:15:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-04T09:15:00.000Z`,
       },
       {
         id: "note-2",
         title: "Reading notes — Atomic Habits",
         body: "1. Make habits obvious, attractive, easy, and satisfying.\n2. Never miss twice in a row.\n3. Track small wins daily.",
-        updatedAt: "2027-01-03T18:40:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-03T18:40:00.000Z`,
       },
       {
         id: "note-3",
-        title: "2027 Calm System",
+        title: `${CURRENT_YEAR} Calm System`,
         body: "Everything saved offline on this device first — sync when needed.\nFocus on 3 priorities per day instead of long endless lists.",
-        updatedAt: "2027-01-02T14:20:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-02T14:20:00.000Z`,
       },
     ],
     bills: [
@@ -292,21 +293,21 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
         title: "Fiber Internet",
         amount: 999,
         dueDay: 5,
-        paidMonths: ["2026-12"],
+        paidMonths: [`${CURRENT_YEAR - 1}-12`],
       },
       {
         id: "bill-2",
         title: "Mobile & Cloud Plan",
         amount: 499,
         dueDay: 12,
-        paidMonths: ["2026-12"],
+        paidMonths: [`${CURRENT_YEAR - 1}-12`],
       },
       {
         id: "bill-3",
         title: "Electricity & Water",
         amount: 1450,
         dueDay: 18,
-        paidMonths: ["2026-12"],
+        paidMonths: [`${CURRENT_YEAR - 1}-12`],
       },
     ],
     assistantMessages: [
@@ -314,7 +315,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
         id: "asst-welcome",
         role: "assistant",
         text: "Hi! Tell me what to add, log expenses or water, check your progress, or plan your day. Everything runs locally on your device.",
-        timestamp: "2027-01-04T08:00:00.000Z",
+        timestamp: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
       },
     ],
   };
@@ -333,7 +334,7 @@ export function createSampleData(): PlannerDataPayload {
         colorToken: "--habit-tile-1",
         flowerVariant: 1,
         archived: false,
-        createdAt: "2027-01-01T08:00:01.000Z",
+        createdAt: `${CURRENT_YEAR}-01-01T08:00:01.000Z`,
         category: "self",
       },
       {
@@ -343,7 +344,7 @@ export function createSampleData(): PlannerDataPayload {
         colorToken: "--habit-tile-2",
         flowerVariant: 2,
         archived: false,
-        createdAt: "2027-01-01T08:00:01.000Z",
+        createdAt: `${CURRENT_YEAR}-01-01T08:00:01.000Z`,
         category: "fitness",
       },
       {
@@ -353,7 +354,7 @@ export function createSampleData(): PlannerDataPayload {
         colorToken: "--habit-tile-3",
         flowerVariant: 3,
         archived: false,
-        createdAt: "2027-01-01T08:00:01.000Z",
+        createdAt: `${CURRENT_YEAR}-01-01T08:00:01.000Z`,
         category: "self",
       },
       {
@@ -363,7 +364,7 @@ export function createSampleData(): PlannerDataPayload {
         colorToken: "--habit-tile-4",
         flowerVariant: 4,
         archived: false,
-        createdAt: "2027-01-01T08:00:01.000Z",
+        createdAt: `${CURRENT_YEAR}-01-01T08:00:01.000Z`,
         category: "fitness",
       },
       {
@@ -373,7 +374,7 @@ export function createSampleData(): PlannerDataPayload {
         colorToken: "--habit-tile-5",
         flowerVariant: 5,
         archived: false,
-        createdAt: "2027-01-01T08:00:01.000Z",
+        createdAt: `${CURRENT_YEAR}-01-01T08:00:01.000Z`,
         category: "self",
       },
       {
@@ -383,7 +384,7 @@ export function createSampleData(): PlannerDataPayload {
         colorToken: "--habit-tile-6",
         flowerVariant: 6,
         archived: false,
-        createdAt: "2027-01-01T08:00:01.000Z",
+        createdAt: `${CURRENT_YEAR}-01-01T08:00:01.000Z`,
         category: "self",
       },
     ],
@@ -392,7 +393,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-1",
         title: "Plan the week",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         time: "09:00",
         completed: true,
         projectId: "proj-1",
@@ -403,7 +404,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-2",
         title: "Reading break",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         time: "12:00",
         completed: true,
         category: "self",
@@ -413,7 +414,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-3",
         title: "Evening walk",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         time: "18:00",
         completed: false,
         category: "fitness",
@@ -423,7 +424,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-4",
         title: "Evening walk",
-        date: "2027-01-06",
+        date: `${CURRENT_YEAR}-01-06`,
         time: "18:00",
         completed: false,
         category: "fitness",
@@ -432,7 +433,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-5",
         title: "Review goals",
-        date: "2027-01-08",
+        date: `${CURRENT_YEAR}-01-08`,
         time: "10:00",
         completed: false,
         projectId: "proj-1",
@@ -444,7 +445,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "goal-1",
         title: "Build an emergency fund",
-        targetDate: "31 Dec 2027",
+        targetDate: `31 Dec ${CURRENT_YEAR}`,
         progress: 40,
         notes: "Save a little each month",
         category: "personal",
@@ -459,7 +460,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "goal-2",
         title: "Read 12 books",
-        targetDate: "31 Dec 2027",
+        targetDate: `31 Dec ${CURRENT_YEAR}`,
         progress: 25,
         notes: "Build a daily reading habit",
         category: "self",
@@ -473,7 +474,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "goal-3",
         title: "Learn a new skill",
-        targetDate: "30 Jun 2027",
+        targetDate: `30 Jun ${CURRENT_YEAR}`,
         progress: 20,
         notes: "Practice 20 mins every day",
         category: "work",
@@ -490,7 +491,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "vis-1",
         title: "A calmer daily routine",
-        year: 2027,
+        year: CURRENT_YEAR,
         span: "2x1",
         accentColor: "#2a4b4a",
         emoji: "🌿",
@@ -498,7 +499,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "vis-2",
         title: "A healthier, stronger me",
-        year: 2027,
+        year: CURRENT_YEAR,
         span: "1x1",
         accentColor: "#694935",
         emoji: "🏃",
@@ -506,7 +507,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "vis-3",
         title: "Travel somewhere new",
-        year: 2027,
+        year: CURRENT_YEAR,
         span: "1x1",
         accentColor: "#2e4260",
         emoji: "🌊",
@@ -514,7 +515,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "vis-4",
         title: "Unhurried mornings with books & tea",
-        year: 2027,
+        year: CURRENT_YEAR,
         span: "2x1",
         accentColor: "#51446c",
         emoji: "☕",
@@ -522,14 +523,14 @@ export function createSampleData(): PlannerDataPayload {
     ],
     wellnessDays: [
       {
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         waterGlasses: 4,
         sleepHours: 7.5,
         mood: 4,
         energyPercent: 75,
       },
       {
-        date: "2027-01-03",
+        date: `${CURRENT_YEAR}-01-03`,
         waterGlasses: 6,
         sleepHours: 8.0,
         mood: 5,
@@ -538,24 +539,24 @@ export function createSampleData(): PlannerDataPayload {
     ],
     journalEntries: [
       {
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         mindText:
-          "A fresh start for 2027. I want to make more time for the things that matter most.",
+          `A fresh start for ${CURRENT_YEAR}. I want to make more time for the things that matter most.`,
         gratitudeItems:
           "A peaceful morning\nMy family and friends\nThe chance to learn something new",
-        updatedAt: "2027-01-04T09:15:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-04T09:15:00.000Z`,
       },
       {
-        date: "2027-01-03",
+        date: `${CURRENT_YEAR}-01-03`,
         mindText: "A good evening walk.",
         gratitudeItems: "Clear winter sky\nWarm tea\nQuiet reading time",
-        updatedAt: "2027-01-03T20:00:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-03T20:00:00.000Z`,
       },
       {
-        date: "2027-01-02",
+        date: `${CURRENT_YEAR}-01-02`,
         mindText: "Taking small steps toward my goals.",
         gratitudeItems: "Restful sleep\nSupportive peers\nFresh notebook",
-        updatedAt: "2027-01-02T19:30:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-02T19:30:00.000Z`,
       },
     ],
     books: [
@@ -565,7 +566,7 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#285943",
         heightPx: 192,
         progressPercent: 40,
-        updatedAt: "2027-01-04T08:00:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
       },
       {
         id: "book-2",
@@ -573,7 +574,7 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#8f4a56",
         heightPx: 212,
         progressPercent: 30,
-        updatedAt: "2027-01-04T08:00:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
       },
       {
         id: "book-3",
@@ -581,7 +582,7 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#32589e",
         heightPx: 198,
         progressPercent: 15,
-        updatedAt: "2027-01-04T08:00:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
       },
       {
         id: "book-4",
@@ -589,14 +590,14 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#634c8c",
         heightPx: 222,
         progressPercent: 0,
-        updatedAt: "2027-01-04T08:00:00.000Z",
+        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
       },
     ],
     transactions: [
       {
         id: "tx-1",
         title: "Monthly salary",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         type: "income",
         category: "Salary",
         amount: 35000,
@@ -604,7 +605,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-2",
         title: "Groceries",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         type: "expense",
         category: "Food",
         amount: 1200,
@@ -612,7 +613,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-3",
         title: "Commute",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         type: "expense",
         category: "Travel",
         amount: 450,
@@ -620,7 +621,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-4",
         title: "Phone and utilities",
-        date: "2027-01-03",
+        date: `${CURRENT_YEAR}-01-03`,
         type: "expense",
         category: "Bills",
         amount: 2800,
@@ -628,7 +629,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-5",
         title: "Lunch",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         type: "expense",
         category: "Food",
         amount: 250,
@@ -636,7 +637,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-6",
         title: "Savings transfer",
-        date: "2027-01-04",
+        date: `${CURRENT_YEAR}-01-04`,
         type: "savings",
         category: "Savings",
         amount: 5000,
@@ -645,10 +646,10 @@ export function createSampleData(): PlannerDataPayload {
     projects: [
       {
         id: "proj-1",
-        title: "2027 Reset & Systems",
+        title: `${CURRENT_YEAR} Reset & Systems`,
         description:
           "Set up weekly planning rhythms, reading goals, and budget targets.",
-        targetDate: "31 Jan 2027",
+        targetDate: `31 Jan ${CURRENT_YEAR}`,
         status: "active",
         priority: 1,
         milestones: [
@@ -709,7 +710,7 @@ export function createEmptyData(
         id: "asst-welcome",
         role: "assistant",
         text: "Fresh slate ready! Try typing: add task review notes at 5pm",
-        timestamp: "2027-01-04T08:00:00.000Z",
+        timestamp: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
       },
     ],
     settings: existingSettings ?? {

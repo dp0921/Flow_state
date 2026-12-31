@@ -7,6 +7,10 @@ import { parseLocalDateKey, toLocalDateKey } from "@/lib/date";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { MonthView } from "@/components/calendar/MonthView";
 import { WeekView } from "@/components/calendar/WeekView";
+import {
+  BacklogItem,
+  MilestonesBacklogDrawer,
+} from "@/components/schedule/MilestonesBacklogDrawer";
 
 interface CalendarViewProps {
   onQuickAddTask: (date: string) => void;
@@ -82,14 +86,42 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
       </div>
 
       {mode === "week" ? (
-        <WeekView
-          selectedDate={planner.selectedDate}
-          tasks={planner.tasks}
-          onSelectDate={planner.setSelectedDate}
-          onToggleTask={planner.toggleTask}
-          onDeleteTask={planner.deleteTask}
-          onQuickAdd={onQuickAddTask}
-        />
+        <>
+          <WeekView
+            selectedDate={planner.selectedDate}
+            tasks={planner.tasks}
+            onSelectDate={planner.setSelectedDate}
+            onToggleTask={planner.toggleTask}
+            onDeleteTask={planner.deleteTask}
+            onQuickAdd={onQuickAddTask}
+            onDropBacklogItem={(dateKey, item: BacklogItem) =>
+              planner.addTask({
+                title: item.title,
+                date: dateKey,
+                time: "15:00",
+                completed: false,
+                category: item.category,
+                priority: 2,
+              })
+            }
+          />
+          <MilestonesBacklogDrawer
+            projects={planner.projects}
+            goals={planner.goals}
+            books={planner.books}
+            actionLabel="Add to day"
+            onPlaceItem={(item) =>
+              planner.addTask({
+                title: item.title,
+                date: planner.selectedDate,
+                time: "15:00",
+                completed: false,
+                category: item.category,
+                priority: 2,
+              })
+            }
+          />
+        </>
       ) : (
         <MonthView
           selectedDate={planner.selectedDate}

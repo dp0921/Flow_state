@@ -19,6 +19,7 @@ import {
 } from "@/config/app";
 import { shiftDateKey } from "@/lib/date";
 import { formatLocalizedToolbarDate, getDictionary } from "@/lib/i18n";
+import { useActiveYear } from "@/store/ActiveYearContext";
 
 interface TopToolbarProps {
   activeRoute: NavRouteId;
@@ -54,6 +55,7 @@ export function TopToolbar({
   onChangeLanguage,
 }: TopToolbarProps) {
   const dict = getDictionary(language);
+  const { activeYear, setActiveYear, availableYears } = useActiveYear();
   const pageTitle = dict.nav[activeRoute] ?? "Overview";
   const avatarInitial = (userName.trim()[0] || "F").toUpperCase();
   const nextLangIdx =
@@ -101,6 +103,24 @@ export function TopToolbar({
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
+
+        <select
+          value={activeYear}
+          onChange={(e) => {
+            const nextYear = Number(e.target.value);
+            if (!Number.isFinite(nextYear)) return;
+            setActiveYear(nextYear);
+            onDateChange(`${nextYear}-${selectedDate.slice(5)}`);
+          }}
+          aria-label="Active year"
+          className="tabular-nums rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--text-primary)]"
+        >
+          {availableYears.map((yr) => (
+            <option key={yr} value={yr}>
+              {yr}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Center: Command-K Quick Search Bar (Stitch redesign) */}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { useActiveYear } from "@/store/ActiveYearContext";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { Goal, VisionItem, VisionSpan } from "@/types/planner";
@@ -25,6 +26,7 @@ const VISION_SPANS: { id: VisionSpan; label: string }[] = [
 
 export function GoalsView() {
   const planner = useActivePlanner();
+  const { activeYear, setActiveYear } = useActiveYear();
   const { runWithUndo } = useUndoToast();
 
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -36,11 +38,22 @@ export function GoalsView() {
   const [visionModalOpen, setVisionModalOpen] = useState(false);
   const [editingVision, setEditingVision] = useState<VisionItem | null>(null);
   const [visionTitle, setVisionTitle] = useState("");
-  const [visionYear, setVisionYear] = useState(2027);
+  const [visionYear, setVisionYear] = useState(activeYear);
   const [visionSpan, setVisionSpan] = useState<VisionSpan>("1x1");
   const [visionAccent, setVisionAccent] = useState("#2a4b4a");
   const [visionEmoji, setVisionEmoji] = useState("✨");
   const [visionImage, setVisionImage] = useState("");
+
+  const scopedVisionBoard = planner.visionBoard.filter(
+    (item) => item.year === activeYear
+  );
+  const otherVisionYears = Array.from(
+    new Set(
+      planner.visionBoard
+        .map((v) => v.year)
+        .filter((yr) => yr !== activeYear)
+    )
+  ).sort();
 
   const openVisionModal = (
     item: VisionItem | null,
@@ -48,7 +61,7 @@ export function GoalsView() {
   ) => {
     setEditingVision(item);
     setVisionTitle(item ? item.title : "");
-    setVisionYear(item ? item.year : 2027);
+    setVisionYear(item ? item.year : activeYear);
     setVisionSpan(item?.span ?? (defaultMode === "image" ? "2x1" : "1x1"));
     setVisionAccent(item?.accentColor ?? VISION_ACCENTS[0]);
     setVisionEmoji(item?.emoji ?? (defaultMode === "image" ? "🌄" : "✨"));
@@ -74,7 +87,7 @@ export function GoalsView() {
     if (!visionTitle.trim()) return;
     const payload = {
       title: visionTitle.trim(),
-      year: Number(visionYear) || 2027,
+      year: Number(visionYear) || activeYear,
       span: visionSpan,
       accentColor: visionAccent,
       emoji: visionEmoji.trim() || "✨",
@@ -280,7 +293,7 @@ export function GoalsView() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-                Vision board
+                Vision board {activeYear}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 Tap any tile to change words, span, or image.
@@ -306,8 +319,27 @@ export function GoalsView() {
             </div>
           </div>
 
-          <div className="grid auto-rows-[110px] grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {planner.visionBoard.map((item) => (
+          {scopedVisionBoard.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-input)] p-6 text-center text-xs text-[var(--text-muted)]">
+              <p>No vision tiles for {activeYear} yet.</p>
+              {otherVisionYears.length > 0 && (
+                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  {otherVisionYears.map((yr) => (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setActiveYear(yr)}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1 text-[11px] font-medium text-[var(--accent-soft)] hover:bg-white/10"
+                    >
+                      View {yr} tiles
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="grid auto-rows-[110px] grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {scopedVisionBoard.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -346,6 +378,7 @@ export function GoalsView() {
               </button>
             ))}
           </div>
+          )}
         </section>
       </div>
 
