@@ -56,7 +56,7 @@ export function DeviceShowcase() {
     <div
       id="device-showcase"
       data-theme={previewTheme}
-      className="relative mx-auto w-full max-w-[720px] pb-10 sm:pb-6"
+      className="relative mx-auto w-full max-w-[780px] pb-6 xl:pr-52"
     >
       {/* Top Interactive Controls: Module Tabs + Live Theme Preview Pills */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -261,7 +261,7 @@ export function DeviceShowcase() {
             )}
 
             {activeTab === "habits" && (
-              <div className="space-y-3 sm:pr-24">
+              <div className="space-y-3">
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <div className="mb-2.5 flex items-center justify-between">
                     <span className="font-heading text-lg text-[var(--text-primary)]">
@@ -318,7 +318,7 @@ export function DeviceShowcase() {
             )}
 
             {activeTab === "journal" && (
-              <div className="space-y-3 sm:pr-24">
+              <div className="space-y-3">
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-soft)]">
                     Daily journal · {planner.selectedDate}
@@ -338,7 +338,7 @@ export function DeviceShowcase() {
             )}
 
             {activeTab === "bookshelf" && (
-              <div className="space-y-3 sm:pr-24">
+              <div className="space-y-3">
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <p className="font-heading mb-3 text-lg text-[var(--text-primary)]">
                     Reading shelf · 2027
@@ -370,8 +370,8 @@ export function DeviceShowcase() {
         </div>
       </div>
 
-      {/* Overlapping Mobile Phone Mockup */}
-      <div className="relative z-10 mx-auto -mt-8 w-[248px] rounded-[28px] border-2 border-white/20 bg-[#0c1428] p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.75)] sm:absolute sm:right-2 sm:bottom-0 sm:mx-0 sm:mt-0">
+      {/* Non-overlapping Mobile Phone Mockup (stacked < xl, right-gutter anchored >= xl) */}
+      <div className="relative z-10 mx-auto mt-6 w-[240px] rounded-[28px] border-2 border-white/20 bg-[#0c1428] p-2.5 shadow-[0_24px_60px_rgba(0,0,0,0.75)] sm:w-[260px] xl:absolute xl:right-0 xl:bottom-4 xl:z-20 xl:mx-0 xl:mt-0 xl:w-[196px]">
         <div className="mb-2 flex items-center justify-between px-2 pt-0.5 text-[10px] text-[var(--text-muted)]">
           <span>9:41</span>
           <span className="h-3 w-14 rounded-full bg-black/70" aria-hidden="true" />

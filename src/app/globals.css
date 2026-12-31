@@ -18,6 +18,12 @@ body {
   font-family: var(--font-serif);
 }
 
+/* Scoped Devanagari fallback for language controls without altering global fonts */
+.language-selector-group,
+.language-selector-btn {
+  font-family: var(--font-sans), var(--font-devanagari), "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

@@ -158,44 +158,49 @@ export function ScheduleBlocksCard({
 
       <form
         onSubmit={handleSubmit}
-        className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3"
+        className="mt-3 space-y-2 border-t border-[var(--border-subtle)] pt-3"
       >
-        <input
-          type="time"
-          value={timeInput}
-          onChange={(e) => setTimeInput(e.target.value)}
-          aria-label="Time block start time"
-          className="tabular-nums rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
-        />
-        <input
-          type="text"
-          value={titleInput}
-          onChange={(e) => setTitleInput(e.target.value)}
-          placeholder="+ Block time (e.g. Deep focus or Yoga)..."
-          className="min-w-[160px] flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-        />
-        <select
-          value={catInput}
-          onChange={(e) =>
-            setCatInput(e.target.value as PlannerCategory | "auto")
-          }
-          aria-label="Time block category"
-          className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-2 text-xs text-[var(--text-secondary)]"
-        >
-          <option value="auto">Auto category</option>
-          <option value="work">Work</option>
-          <option value="fitness">Fitness</option>
-          <option value="self">Self-care</option>
-          <option value="home">Home</option>
-          <option value="personal">Personal</option>
-        </select>
-        <button
-          type="submit"
-          className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Add block
-        </button>
+        <div className="flex min-w-0 items-center gap-2">
+          <input
+            type="text"
+            value={titleInput}
+            onChange={(e) => setTitleInput(e.target.value)}
+            placeholder="+ Block time (e.g., Deep work 4pm)"
+            aria-label="Add time block"
+            className="min-w-0 flex-1 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-[clamp(0.75rem,0.82vw,0.875rem)] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)]"
+          />
+          <button
+            type="submit"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add block
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="time"
+            value={timeInput}
+            onChange={(e) => setTimeInput(e.target.value)}
+            aria-label="Time block start time"
+            className="tabular-nums rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+          />
+          <select
+            value={catInput}
+            onChange={(e) =>
+              setCatInput(e.target.value as PlannerCategory | "auto")
+            }
+            aria-label="Time block category"
+            className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+          >
+            <option value="auto">Auto category</option>
+            <option value="work">Work</option>
+            <option value="fitness">Fitness</option>
+            <option value="self">Self-care</option>
+            <option value="home">Home</option>
+            <option value="personal">Personal</option>
+          </select>
+        </div>
       </form>
     </section>
   );

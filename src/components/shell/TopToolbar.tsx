@@ -132,10 +132,11 @@ export function TopToolbar({
         {onChangeLanguage && (
           <button
             type="button"
+            lang={language}
             onClick={() => onChangeLanguage(LANGUAGES[nextLangIdx].id)}
             title={`Language: ${activeLangObj.label} — Click to switch (EN / हिं / ES)`}
             aria-label={`Switch language (${activeLangObj.label})`}
-            className="hidden sm:inline-flex items-center rounded-xl border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+            className="language-selector-btn hidden sm:inline-flex items-center rounded-xl border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
           >
             {activeLangObj.shortLabel}
           </button>

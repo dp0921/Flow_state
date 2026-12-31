@@ -295,20 +295,21 @@ export function SettingsView() {
               <span className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]">
                 Language
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="language-selector-group flex flex-wrap gap-1.5">
                 {LANGUAGES.map((lang) => {
                   const selected = (planner.settings.language ?? "en") === lang.id;
                   return (
                     <button
                       key={lang.id}
                       type="button"
+                      lang={lang.id}
                       onClick={() =>
                         planner.updateSettings({
                           language: lang.id as LanguageCode,
                         })
                       }
                       aria-pressed={selected}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-medium ${
+                      className={`language-selector-btn rounded-xl border px-3 py-1.5 text-xs font-medium ${
                         selected
                           ? "border-[var(--accent-soft)] bg-white/10 text-[var(--text-primary)]"
                           : "border-[var(--border-subtle)] bg-white/[0.03] text-[var(--text-secondary)]"

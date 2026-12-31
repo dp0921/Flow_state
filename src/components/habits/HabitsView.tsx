@@ -322,7 +322,7 @@ export function HabitsView() {
                       return (
                         <li
                           key={step.id}
-                          className="group flex items-center justify-between gap-2 text-xs"
+                          className="group flex items-start justify-between gap-2 text-xs"
                         >
                           <button
                             type="button"
@@ -332,10 +332,10 @@ export function HabitsView() {
                                 planner.selectedDate
                               )
                             }
-                            className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left"
+                            className="flex min-w-0 flex-1 items-start gap-2 py-1 text-left"
                           >
                             <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                                 checked
                                   ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
                                   : "border-[var(--border-strong)]"
@@ -344,7 +344,7 @@ export function HabitsView() {
                               {checked && <Check className="h-2.5 w-2.5" />}
                             </span>
                             <span
-                              className={`truncate ${
+                              className={`min-w-0 flex-1 leading-snug whitespace-normal break-words line-clamp-2 ${
                                 checked
                                   ? "text-[var(--text-muted)] line-through"
                                   : "text-[var(--text-primary)]"
@@ -353,7 +353,7 @@ export function HabitsView() {
                               {step.title}
                             </span>
                           </button>
-                          <span className="tabular-nums shrink-0 text-[10.5px] text-[var(--text-muted)]">
+                          <span className="tabular-nums mt-1 shrink-0 text-[10.5px] text-[var(--text-muted)]">
                             {step.time}
                           </span>
                           <button
@@ -364,7 +364,7 @@ export function HabitsView() {
                               )
                             }
                             aria-label={`Delete routine ${step.title}`}
-                            className="rounded p-0.5 text-[var(--text-muted)] opacity-50 hover:text-rose-300 group-hover:opacity-100"
+                            className="mt-1 shrink-0 rounded p-0.5 text-[var(--text-muted)] opacity-50 hover:text-rose-300 group-hover:opacity-100"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>

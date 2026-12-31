@@ -494,14 +494,16 @@ export function NightGardenBanner({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleDemo}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-900/55 px-3 py-2 text-xs font-medium text-white backdrop-blur-xs hover:bg-slate-900/80"
-            >
-              <Play className="h-3 w-3 fill-current" />
-              <span>{isDemoMode ? "Exit demo" : "Play demo"}</span>
-            </button>
+            {!isDemoMode && (
+              <button
+                type="button"
+                onClick={onToggleDemo}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-900/55 px-3 py-2 text-xs font-medium text-white backdrop-blur-xs hover:bg-slate-900/80"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                <span>Play demo</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -4,7 +4,11 @@ import { useState } from "react";
 import { format } from "date-fns";
 import { Check, Plus, Receipt, Trash2 } from "lucide-react";
 import { formatToolbarDate, parseLocalDateKey } from "@/lib/date";
-import { computeMonthlyFinanceSummary, formatCurrency } from "@/lib/finance";
+import {
+  computeCategoryPercentages,
+  computeMonthlyFinanceSummary,
+  formatCurrency,
+} from "@/lib/finance";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { Transaction } from "@/types/planner";
@@ -56,13 +60,11 @@ export function FinanceView() {
   if (paidBillsTotal > 0) {
     catTotals.set("Bills", (catTotals.get("Bills") ?? 0) + paidBillsTotal);
   }
-  const categoryBreakdown = Array.from(catTotals.entries())
-    .sort((a, b) => b[1] - a[1])
-    .map(([category, amount]) => ({
-      category,
-      amount,
-      pct: totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0,
-    }));
+  const categoryBreakdown = computeCategoryPercentages(
+    Array.from(catTotals.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([category, amount]) => ({ category, amount }))
+  );
 
   const sym = planner.settings.currencySymbol;
   const overBudget = remainingBudget < 0;
@@ -233,13 +235,13 @@ export function FinanceView() {
                       {row.category}
                     </span>
                     <span className="tabular-nums text-[var(--text-secondary)]">
-                      {formatCurrency(row.amount, sym)} · {row.pct}%
+                      {formatCurrency(row.amount, sym)} · {row.percentage}%
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-white/10">
                     <div
                       className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
-                      style={{ width: `${row.pct}%` }}
+                      style={{ width: `${row.percentage}%` }}
                     />
                   </div>
                 </li>

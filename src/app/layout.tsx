@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Instrument_Serif,
+  Noto_Sans_Devanagari,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import { APP_NAME } from "@/config/app";
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import "./globals.css";
@@ -15,6 +19,13 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-plus-jakarta-sans",
+});
+
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600"],
+  variable: "--font-devanagari",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -46,7 +57,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="midnight"
-      className={`${instrumentSerif.variable} ${plusJakartaSans.variable} h-full antialiased`}
+      className={`${instrumentSerif.variable} ${plusJakartaSans.variable} ${notoSansDevanagari.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col selection:bg-[var(--accent-primary)] selection:text-white">
         <PwaRegistrar />

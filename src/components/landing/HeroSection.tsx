@@ -5,7 +5,7 @@ import { DeviceShowcase } from "@/components/landing/DeviceShowcase";
 
 export function HeroSection() {
   return (
-    <section className="relative z-10 mx-auto max-w-7xl px-4 pt-12 pb-16 md:px-8 md:pt-16 md:pb-24">
+    <section className="relative z-10 mx-auto max-w-[1360px] px-4 pt-12 pb-16 md:px-8 md:pt-16 md:pb-24">
       <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <p className="text-[11px] font-semibold tracking-[0.18em] text-[var(--accent-soft)]">

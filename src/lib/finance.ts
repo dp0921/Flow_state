@@ -45,3 +45,60 @@ export function formatCurrency(amount: number, symbol: CurrencySymbol): string {
   const locale = symbol === "₹" ? "en-IN" : "en-US";
   return `${symbol}${amount.toLocaleString(locale)}`;
 }
+
+export interface CategoryShare<T = string> {
+  category: T;
+  amount: number;
+  percentage: number;
+}
+
+/**
+ * Largest-remainder (Hare-Niemeyer) percentage rounding so non-empty
+ * category shares always sum to exactly 100%.
+ */
+export function computeCategoryPercentages<T>(
+  items: Array<{ category: T; amount: number }>
+): Array<CategoryShare<T>> {
+  const sanitized = items.map((item) => ({
+    ...item,
+    amount: Math.max(0, Number.isFinite(item.amount) ? item.amount : 0),
+  }));
+
+  const total = sanitized.reduce((sum, item) => sum + item.amount, 0);
+  if (total <= 0) {
+    return sanitized.map((item) => ({ ...item, percentage: 0 }));
+  }
+
+  const quotas = sanitized.map((item, index) => {
+    const exact = (item.amount / total) * 100;
+    const floored = Math.floor(exact);
+    return {
+      ...item,
+      index,
+      floored,
+      remainder: exact - floored,
+    };
+  });
+
+  const remainderUnits = 100 - quotas.reduce((sum, q) => sum + q.floored, 0);
+
+  const ranked = [...quotas].sort((a, b) => {
+    if (b.remainder !== a.remainder) return b.remainder - a.remainder;
+    if (b.amount !== a.amount) return b.amount - a.amount;
+    return a.index - b.index;
+  });
+
+  const allocations = new Array<number>(quotas.length);
+  for (const q of quotas) {
+    allocations[q.index] = q.floored;
+  }
+  for (let i = 0; i < remainderUnits; i++) {
+    allocations[ranked[i].index] += 1;
+  }
+
+  return sanitized.map((item, index) => ({
+    category: item.category,
+    amount: item.amount,
+    percentage: allocations[index],
+  }));
+}

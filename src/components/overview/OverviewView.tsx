@@ -488,7 +488,11 @@ export function OverviewView({
               Quick daily check-in
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Quick mood pills">
+            <div
+              className="mt-4 grid grid-cols-5 gap-1.5"
+              role="group"
+              aria-label="Quick mood pills"
+            >
               {QUICK_MOODS.map((m) => {
                 const selected = (wellness.mood ?? 4) === m.value;
                 return (
@@ -497,13 +501,13 @@ export function OverviewView({
                     type="button"
                     onClick={() => planner.setMood(planner.selectedDate, m.value)}
                     aria-pressed={selected}
-                    className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    className={`min-w-0 flex items-center justify-center rounded-xl border px-1.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                       selected
                         ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/25 text-[var(--text-primary)]"
                         : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:bg-white/5"
                     }`}
                   >
-                    {m.label}
+                    <span className="truncate">{m.label}</span>
                   </button>
                 );
               })}

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { guessGroceryAisle } from "@/lib/assistant";
 import { formatToolbarDate, shiftDateKey } from "@/lib/date";
+import { formatItemCount } from "@/lib/formatters";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { GroceryAisle } from "@/types/planner";
@@ -154,7 +155,7 @@ export function GroceriesMealsView() {
                     {aisle}
                   </span>
                   <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
-                    {aisleItems.length} items
+                    {formatItemCount(aisleItems.length)}
                   </span>
                 </div>
 
