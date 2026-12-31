@@ -5,6 +5,7 @@ import { Check, NotebookPen, Plus, Search, Trash2 } from "lucide-react";
 import { formatToolbarDate } from "@/lib/date";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
+import { VirtualizedList } from "@/components/ui/VirtualizedList";
 
 export function JournalView() {
   const planner = useActivePlanner();
@@ -184,31 +185,35 @@ export function JournalView() {
                 No saved entries yet.
               </p>
             ) : (
-              <ul className="space-y-2.5">
-                {sortedEntries.map((entry) => {
+              <VirtualizedList
+                items={sortedEntries}
+                itemHeight={76}
+                maxHeight={420}
+                threshold={100}
+                className="space-y-2.5"
+                getKey={(entry) => entry.date}
+                renderItem={(entry) => {
                   const isSelected = entry.date === planner.selectedDate;
                   return (
-                    <li key={entry.date}>
-                      <button
-                        type="button"
-                        onClick={() => planner.setSelectedDate(entry.date)}
-                        className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
-                          isSelected
-                            ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/15"
-                            : "border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/5"
-                        }`}
-                      >
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">
-                          {formatToolbarDate(entry.date)}
-                        </p>
-                        <p className="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
-                          {entry.mindText || entry.gratitudeItems || "Empty entry"}
-                        </p>
-                      </button>
-                    </li>
+                    <button
+                      type="button"
+                      onClick={() => planner.setSelectedDate(entry.date)}
+                      className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+                        isSelected
+                          ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/15"
+                          : "border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/5"
+                      }`}
+                    >
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">
+                        {formatToolbarDate(entry.date)}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
+                        {entry.mindText || entry.gratitudeItems || "Empty entry"}
+                      </p>
+                    </button>
                   );
-                })}
-              </ul>
+                }}
+              />
             )}
           </section>
         </div>

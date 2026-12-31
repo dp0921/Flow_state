@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Archive, Check, Pill, Plus, RotateCcw, SunMoon, Trash2 } from "lucide-react";
 import { formatToolbarDate, shiftDateKey } from "@/lib/date";
+import { getDictionary } from "@/lib/i18n";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { Habit } from "@/types/planner";
@@ -19,6 +20,7 @@ function getHeatmapTierStyle(pct: number): string {
 
 export function HabitsView() {
   const planner = useActivePlanner();
+  const dict = getDictionary(planner.settings.language ?? "en");
   const { runWithUndo } = useUndoToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
@@ -137,7 +139,7 @@ export function HabitsView() {
           <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-                Consistency
+                {dict.habits.consistency}
               </h2>
               <span className="text-xs text-[var(--text-muted)]">
                 Daily habits · last 84 days
@@ -282,15 +284,15 @@ export function HabitsView() {
           <div className="mb-4 flex items-center gap-2">
             <SunMoon className="h-5 w-5 text-[var(--accent-soft)]" />
             <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-              Daily routines
+              {dict.habits.dailyRoutines}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {(
               [
-                { label: "Morning routine", list: morningRoutines },
-                { label: "Evening routine", list: eveningRoutines },
+                { label: dict.habits.morningRoutine, list: morningRoutines },
+                { label: dict.habits.eveningRoutine, list: eveningRoutines },
               ] as const
             ).map((col) => {
               const done = col.list.filter((r) =>
@@ -428,7 +430,7 @@ export function HabitsView() {
           <div className="mb-3 flex items-center gap-2">
             <Pill className="h-5 w-5 text-[var(--accent-soft)]" />
             <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-              Supplements
+              {dict.habits.supplements}
             </h2>
           </div>
 

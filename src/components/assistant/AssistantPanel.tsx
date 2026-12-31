@@ -1,20 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Bot,
   CheckCircle2,
+  ImagePlus,
   Loader2,
+  Mic,
+  MicOff,
   RotateCcw,
   Send,
   Shield,
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { NavRouteId } from "@/config/app";
-import { routeAssistantInput } from "@/lib/ai/assistantRouter";
+import {
+  InlineImagePayload,
+  routeAssistantInput,
+} from "@/lib/ai/assistantRouter";
 import {
   buildWorkspaceContextSnapshot,
   computeSystemInsights,
@@ -59,6 +66,13 @@ export function AssistantPanel({
   const [busy, setBusy] = useState(false);
   const [batchCards, setBatchCards] = useState<AssistantBatchCard[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [listening, setListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const [attachedImage, setAttachedImage] = useState<InlineImagePayload | null>(
+    null
+  );
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   const mode: AssistantPrivacyMode =
     planner.settings.assistantPrivacyMode ?? "privacy_proxy";
@@ -77,12 +91,95 @@ export function AssistantPanel({
     return () => window.clearInterval(id);
   }, [hasActiveUndo]);
 
+  const handleImageFile = async (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    if (mode === "offline_only") {
+      setVoiceStatus("Cloud image extraction is disabled in Offline Only mode.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const commaIdx = result.indexOf(",");
+      if (commaIdx === -1) return;
+      setAttachedImage({
+        mimeType: file.type,
+        data: result.slice(commaIdx + 1),
+        fileName: file.name,
+      });
+      if (!input.trim()) {
+        setInput(
+          /(book|cover)/i.test(file.name)
+            ? "Add this book to my Bookshelf"
+            : "Extract expense from this receipt"
+        );
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const toggleVoiceCapture = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    type SpeechRecCtor = new () => {
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecCtor;
+      webkitSpeechRecognition?: SpeechRecCtor;
+    };
+    const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Ctor) {
+      setVoiceStatus("Web Speech voice capture is unavailable in this browser.");
+      return;
+    }
+    setVoiceStatus(null);
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (ev) => {
+      const parts: string[] = [];
+      for (let i = 0; i < ev.results.length; i++) {
+        parts.push(ev.results[i][0]?.transcript ?? "");
+      }
+      setInput(parts.join(" ").trim());
+    };
+    rec.onerror = () => {
+      setListening(false);
+      setVoiceStatus("Voice capture stopped — check microphone permission.");
+    };
+    rec.onend = () => {
+      setListening(false);
+    };
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  };
+
   const handleSend = async (raw: string) => {
     const text = raw.trim();
-    if (!text || busy) return;
+    const pendingImg = attachedImage;
+    if ((!text && !pendingImg) || busy) return;
+
+    const promptText =
+      text ||
+      (pendingImg ? `Analyze uploaded image (${pendingImg.fileName || "photo"})` : "");
 
     setInput("");
-    planner.appendAssistantMessage("user", text);
+    setAttachedImage(null);
+    setVoiceStatus(null);
+    planner.appendAssistantMessage("user", promptText);
     setBusy(true);
 
     try {
@@ -92,10 +189,11 @@ export function AssistantPanel({
         focusedEntity
       );
       const card = await routeAssistantInput({
-        input: text,
+        input: promptText,
         mode,
         contextSnapshot: snapshot,
         planner,
+        image: pendingImg ?? undefined,
         onNavigate,
         onStartFocusMinutes,
       });
@@ -296,26 +394,97 @@ export function AssistantPanel({
         ))}
       </div>
 
-      {/* Input Bar */}
+      {/* Multimodal Status / Attached Image Preview */}
+      {(voiceStatus || attachedImage) && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-[11px] text-[var(--text-secondary)]">
+          <span>
+            {attachedImage
+              ? `Attached: ${attachedImage.fileName || "image"}`
+              : voiceStatus}
+          </span>
+          {attachedImage && (
+            <button
+              type="button"
+              onClick={() => setAttachedImage(null)}
+              aria-label="Remove attached image"
+              className="rounded p-0.5 text-[var(--text-muted)] hover:bg-white/10"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Input Bar (supports drag-and-drop image, push-to-talk voice, and text) */}
       <form
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const file = e.dataTransfer.files?.[0];
+          if (file) void handleImageFile(file);
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           void handleSend(input);
         }}
-        className="mt-3 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-3"
+        className="mt-3 flex items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3"
       >
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void handleImageFile(f);
+          }}
+          className="hidden"
+          aria-label="Upload receipt or book cover image"
+        />
+        <button
+          type="button"
+          onClick={toggleVoiceCapture}
+          aria-pressed={listening}
+          aria-label={listening ? "Stop voice dictation" : "Start voice dictation"}
+          title="Push-to-talk voice capture (on-device Web Speech API)"
+          className={`inline-flex shrink-0 items-center justify-center rounded-xl border p-2 transition-colors ${
+            listening
+              ? "border-rose-400 bg-rose-500/20 text-rose-200 animate-pulse"
+              : "border-[var(--border-subtle)] bg-white/5 text-[var(--text-secondary)] hover:bg-white/10"
+          }`}
+        >
+          {listening ? (
+            <MicOff className="h-3.5 w-3.5" />
+          ) : (
+            <Mic className="h-3.5 w-3.5" />
+          )}
+        </button>
+        <button
+          type="button"
+          disabled={mode === "offline_only"}
+          onClick={() => imageInputRef.current?.click()}
+          aria-label="Attach receipt or book cover photo"
+          title={
+            mode === "offline_only"
+              ? "Image capture disabled in Offline Only mode"
+              : "Attach receipt or book cover image"
+          }
+          className="inline-flex shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/5 p-2 text-[var(--text-secondary)] hover:bg-white/10 disabled:opacity-35"
+        >
+          <ImagePlus className="h-3.5 w-3.5" />
+        </button>
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask anything or combine multiple actions..."
+          placeholder="Ask, dictate, or drop a receipt..."
           aria-label="Hybrid AI assistant command"
           className="min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-soft)] focus:outline-none"
         />
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60"
         >
           {busy ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

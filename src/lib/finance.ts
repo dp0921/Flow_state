@@ -1,3 +1,4 @@
+import { LanguageCode } from "@/config/app";
 import { CurrencySymbol, Transaction } from "@/types/planner";
 
 export interface MonthlyFinanceSummary {
@@ -41,9 +42,27 @@ export function computeMonthlyFinanceSummary(
   };
 }
 
-export function formatCurrency(amount: number, symbol: CurrencySymbol): string {
-  const locale = symbol === "₹" ? "en-IN" : "en-US";
-  return `${symbol}${amount.toLocaleString(locale)}`;
+const LOCALE_FOR_CURRENCY: Record<LanguageCode, string> = {
+  en: "en-US",
+  hi: "hi-IN",
+  es: "es-ES",
+};
+
+export function formatCurrency(
+  amount: number,
+  symbol: CurrencySymbol,
+  lang: LanguageCode = "en"
+): string {
+  const locale =
+    lang === "hi"
+      ? "hi-IN"
+      : symbol === "₹"
+      ? "en-IN"
+      : LOCALE_FOR_CURRENCY[lang] ?? "en-US";
+  const formattedNumber = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 2,
+  }).format(amount);
+  return `${symbol}${formattedNumber}`;
 }
 
 export interface CategoryShare<T = string> {

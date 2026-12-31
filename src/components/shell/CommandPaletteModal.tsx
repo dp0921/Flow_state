@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { NAV_ITEMS, NavRouteId } from "@/config/app";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { parseQuickCapture, QuickCaptureAction } from "@/lib/commandQuickCapture";
 import { formatCurrency } from "@/lib/finance";
 import { useActivePlanner } from "@/store/PlannerContext";
@@ -38,18 +39,14 @@ export function CommandPaletteModal({
   const planner = useActivePlanner();
   const { runWithUndo } = useUndoToast();
   const [query, setQuery] = useState("");
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) {
-      setQuery("");
-      return;
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  const handleEscape = useCallback(() => {
+    setQuery("");
+    onClose();
+  }, [onClose]);
+
+  useFocusTrap(dialogRef, open, handleEscape);
 
   const q = query.trim().toLowerCase();
 
@@ -179,7 +176,10 @@ export function CommandPaletteModal({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl">
+      <div
+        ref={dialogRef}
+        className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl"
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();

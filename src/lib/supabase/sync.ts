@@ -1,5 +1,12 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { validateBackupJSON } from "@/db/backupSchema";
+import {
+  decryptSnapshot,
+  EncryptedSnapshotEnvelope,
+  encryptSnapshot,
+  getStoredE2eePassphrase,
+  isEncryptedEnvelope,
+} from "@/lib/sync/e2eeCrypto";
 import { PlannerDataPayload } from "@/types/planner";
 
 export type SummaryFrequency = "daily" | "weekly";
@@ -33,6 +40,7 @@ export interface CloudBackupRecord {
   version: number;
   payloadUpdatedAt: string;
   updatedAt: string;
+  wasEncrypted?: boolean;
 }
 
 interface PlannerBackupRow {
@@ -65,11 +73,17 @@ export function payloadsDiffer(
 
 /**
  * Fetch and strictly validate the signed-in user's backup row (guarded by Supabase RLS).
+ * Handles both plain legacy backups and AES-GCM E2EE encrypted envelopes.
  */
 export async function fetchCloudBackup(
   supabase: SupabaseClient,
-  userId: string
-): Promise<{ data: CloudBackupRecord | null; error: string | null }> {
+  userId: string,
+  passphraseOverride?: string
+): Promise<{
+  data: CloudBackupRecord | null;
+  encryptedLocked?: EncryptedSnapshotEnvelope | null;
+  error: string | null;
+}> {
   const { data, error } = await supabase
     .from("planner_backups")
     .select("user_id, payload, version, payload_updated_at, updated_at")
@@ -82,6 +96,40 @@ export async function fetchCloudBackup(
 
   if (!data) {
     return { data: null, error: null };
+  }
+
+  if (isEncryptedEnvelope(data.payload)) {
+    const pass = (passphraseOverride ?? getStoredE2eePassphrase()).trim();
+    if (!pass) {
+      return {
+        data: null,
+        encryptedLocked: data.payload,
+        error: null,
+      };
+    }
+    try {
+      const decrypted = await decryptSnapshot(data.payload, pass);
+      return {
+        data: {
+          payload: decrypted,
+          version: data.version ?? 1,
+          payloadUpdatedAt: data.payload_updated_at,
+          updatedAt: data.updated_at,
+          wasEncrypted: true,
+        },
+        encryptedLocked: null,
+        error: null,
+      };
+    } catch (err) {
+      return {
+        data: null,
+        encryptedLocked: data.payload,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Incorrect E2EE passphrase — decryption failed.",
+      };
+    }
   }
 
   const validated = validateBackupJSON(JSON.stringify(data.payload));
@@ -98,6 +146,7 @@ export async function fetchCloudBackup(
       version: data.version ?? 1,
       payloadUpdatedAt: data.payload_updated_at,
       updatedAt: data.updated_at,
+      wasEncrypted: false,
     },
     error: null,
   };
@@ -105,19 +154,24 @@ export async function fetchCloudBackup(
 
 /**
  * Upsert the signed-in user's planner backup row (RLS enforces auth.uid() = user_id).
+ * Encrypts client-side with AES-GCM 256-bit when an E2EE passphrase is active.
  */
 export async function pushCloudBackup(
   supabase: SupabaseClient,
   userId: string,
-  payload: PlannerDataPayload
+  payload: PlannerDataPayload,
+  passphraseOverride?: string
 ): Promise<{ updatedAt: string | null; error: string | null }> {
   const nowIso = new Date().toISOString();
+  const pass = (passphraseOverride ?? getStoredE2eePassphrase()).trim();
+  const storedPayload = pass ? await encryptSnapshot(payload, pass) : payload;
+
   const { data, error } = await supabase
     .from("planner_backups")
     .upsert(
       {
         user_id: userId,
-        payload,
+        payload: storedPayload,
         version: payload.version ?? 1,
         payload_updated_at: nowIso,
       },

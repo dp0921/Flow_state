@@ -8,6 +8,14 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { mergePlannerPayloads } from "@/lib/sync/conflictMerge";
+import {
+  decryptSnapshot,
+  EncryptedSnapshotEnvelope,
+  generateRecoveryKey,
+  getStoredE2eePassphrase,
+  setStoredE2eePassphrase,
+} from "@/lib/sync/e2eeCrypto";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -39,6 +47,14 @@ interface CloudSyncContextValue {
   syncError: string | null;
   lastSyncedAt: string | null;
   pendingConflict: CloudBackupRecord | null;
+  e2eeEnabled: boolean;
+  e2eeLockedEnvelope: EncryptedSnapshotEnvelope | null;
+  enableE2eePassphrase: (passphrase: string) => Promise<{ recoveryKey: string }>;
+  unlockCloudWithPassphrase: (
+    passphrase: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  disableE2eePassphrase: () => void;
+  mergeCloudAndLocal: () => Promise<boolean>;
   summaryPrefs: SummaryPreferences;
   cloudModalOpen: boolean;
   setCloudModalOpen: (open: boolean) => void;
@@ -101,6 +117,9 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [pendingConflict, setPendingConflict] =
     useState<CloudBackupRecord | null>(null);
+  const [e2eeEnabled, setE2eeEnabled] = useState(false);
+  const [e2eeLockedEnvelope, setE2eeLockedEnvelope] =
+    useState<EncryptedSnapshotEnvelope | null>(null);
   const [summaryPrefs, setSummaryPrefs] = useState<SummaryPreferences>(
     DEFAULT_SUMMARY_PREFERENCES
   );
@@ -143,9 +162,10 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Initialize local summary preferences on client mount
+  // Initialize local summary preferences & stored E2EE state on client mount
   useEffect(() => {
     setSummaryPrefs(loadLocalSummaryPrefs());
+    setE2eeEnabled(Boolean(getStoredE2eePassphrase()));
   }, []);
 
   const hydrateCloudForUser = useCallback(
@@ -165,6 +185,15 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         setSummaryPrefs(prefsRes.data);
         saveLocalSummaryPrefs(prefsRes.data);
       }
+
+      if (backupRes.encryptedLocked) {
+        setE2eeLockedEnvelope(backupRes.encryptedLocked);
+        setSyncStatus("idle");
+        setSyncError(backupRes.error);
+        return;
+      }
+
+      setE2eeLockedEnvelope(null);
 
       if (backupRes.error) {
         setSyncStatus("error");
@@ -326,9 +355,108 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isDemoMode, pendingConflict, user]);
 
+  const mergeCloudAndLocal = useCallback(async (): Promise<boolean> => {
+    if (!user || isDemoMode || !pendingConflict) return false;
+    const supabase = createClient();
+    if (!supabase) return false;
+
+    setSyncStatus("syncing");
+    setSyncError(null);
+    const localPayload = extractPayload(usePlannerStore.getState());
+    const merged = mergePlannerPayloads(localPayload, pendingConflict.payload);
+
+    applyingRemoteRef.current = true;
+    try {
+      usePlannerStore.getState().replaceAllData(merged);
+    } finally {
+      window.setTimeout(() => {
+        applyingRemoteRef.current = false;
+      }, 600);
+    }
+
+    const pushRes = await pushCloudBackup(supabase, user.id, merged);
+    if (pushRes.error) {
+      setSyncStatus("error");
+      setSyncError(pushRes.error);
+      return false;
+    }
+    setPendingConflict(null);
+    setLastSyncedAt(pushRes.updatedAt);
+    setSyncStatus("synced");
+    return true;
+  }, [isDemoMode, pendingConflict, user]);
+
+  const enableE2eePassphrase = useCallback(
+    async (passphrase: string): Promise<{ recoveryKey: string }> => {
+      const clean = passphrase.trim();
+      setStoredE2eePassphrase(clean);
+      setE2eeEnabled(Boolean(clean));
+      setE2eeLockedEnvelope(null);
+      const recoveryKey = generateRecoveryKey();
+      if (clean && user && !isDemoMode) {
+        const supabase = createClient();
+        if (supabase) {
+          const localPayload = extractPayload(usePlannerStore.getState());
+          const pushRes = await pushCloudBackup(
+            supabase,
+            user.id,
+            localPayload,
+            clean
+          );
+          if (!pushRes.error) {
+            setLastSyncedAt(pushRes.updatedAt);
+            setSyncStatus("synced");
+          }
+        }
+      }
+      return { recoveryKey };
+    },
+    [isDemoMode, user]
+  );
+
+  const unlockCloudWithPassphrase = useCallback(
+    async (passphrase: string): Promise<{ ok: boolean; error?: string }> => {
+      const clean = passphrase.trim();
+      if (!clean) {
+        return { ok: false, error: "Please enter your E2EE passphrase." };
+      }
+      if (e2eeLockedEnvelope) {
+        try {
+          const decrypted = await decryptSnapshot(e2eeLockedEnvelope, clean);
+          setStoredE2eePassphrase(clean);
+          setE2eeEnabled(true);
+          setE2eeLockedEnvelope(null);
+          setSyncError(null);
+          setPendingConflict({
+            payload: decrypted,
+            version: 1,
+            payloadUpdatedAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            wasEncrypted: true,
+          });
+          return { ok: true };
+        } catch (err) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "Incorrect E2EE passphrase — decryption failed.";
+          setSyncError(msg);
+          return { ok: false, error: msg };
+        }
+      }
+      return { ok: true };
+    },
+    [e2eeLockedEnvelope]
+  );
+
+  const disableE2eePassphrase = useCallback(() => {
+    setStoredE2eePassphrase("");
+    setE2eeEnabled(false);
+  }, []);
+
   // Debounced auto-sync when local planner state settles
   useEffect(() => {
-    if (!user || isDemoMode || pendingConflict) return;
+    if (!user || isDemoMode || pendingConflict || e2eeLockedEnvelope) return;
 
     const unsubscribe = usePlannerStore.subscribe((state, prevState) => {
       if (applyingRemoteRef.current) return;
@@ -348,7 +476,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
       unsubscribe();
       if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
     };
-  }, [isDemoMode, pendingConflict, pushLocalToCloud, user]);
+  }, [e2eeLockedEnvelope, isDemoMode, pendingConflict, pushLocalToCloud, user]);
 
   const signInWithPassword = async (email: string, password: string) => {
     const supabase = createClient();
@@ -465,6 +593,12 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         syncError,
         lastSyncedAt,
         pendingConflict,
+        e2eeEnabled,
+        e2eeLockedEnvelope,
+        enableE2eePassphrase,
+        unlockCloudWithPassphrase,
+        disableE2eePassphrase,
+        mergeCloudAndLocal,
         summaryPrefs,
         cloudModalOpen,
         setCloudModalOpen,

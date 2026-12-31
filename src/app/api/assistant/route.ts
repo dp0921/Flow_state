@@ -57,9 +57,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { input?: unknown; contextSnapshot?: unknown };
+  let body: {
+    input?: unknown;
+    contextSnapshot?: unknown;
+    image?: { mimeType?: unknown; data?: unknown };
+  };
   try {
-    body = (await req.json()) as { input?: unknown; contextSnapshot?: unknown };
+    body = (await req.json()) as {
+      input?: unknown;
+      contextSnapshot?: unknown;
+      image?: { mimeType?: unknown; data?: unknown };
+    };
   } catch {
     return NextResponse.json(
       { ok: false, error: "Invalid JSON payload." },
@@ -68,11 +76,19 @@ export async function POST(req: NextRequest) {
   }
 
   const input = typeof body.input === "string" ? body.input.trim() : "";
-  if (!input || input.length > 2000) {
+  const hasValidImage =
+    body.image &&
+    typeof body.image.mimeType === "string" &&
+    body.image.mimeType.startsWith("image/") &&
+    typeof body.image.data === "string" &&
+    body.image.data.length > 0 &&
+    body.image.data.length < 4_500_000;
+
+  if ((!input && !hasValidImage) || input.length > 2000) {
     return NextResponse.json(
       {
         ok: false,
-        error: "Input must be a non-empty string under 2000 characters.",
+        error: "Input must be a non-empty prompt or valid image under 2000 characters.",
       },
       { status: 400 }
     );
@@ -96,6 +112,24 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const userParts: Array<
+      { text: string } | { inlineData: { mimeType: string; data: string } }
+    > = [
+      {
+        text:
+          input ||
+          "Extract structured receipt expense or book details from this image and emit the appropriate tool call.",
+      },
+    ];
+    if (hasValidImage && body.image) {
+      userParts.push({
+        inlineData: {
+          mimeType: body.image.mimeType as string,
+          data: body.image.data as string,
+        },
+      });
+    }
+
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
         apiKey
@@ -107,7 +141,7 @@ export async function POST(req: NextRequest) {
           systemInstruction: {
             parts: [{ text: buildAssistantSystemPrompt(snapshot) }],
           },
-          contents: [{ role: "user", parts: [{ text: input }] }],
+          contents: [{ role: "user", parts: userParts }],
           tools: [{ functionDeclarations: ASSISTANT_TOOL_DECLARATIONS }],
         }),
       }

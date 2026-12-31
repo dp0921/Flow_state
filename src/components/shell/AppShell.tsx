@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { NavRouteId } from "@/config/app";
 import { useAssistantDrawerShortcut } from "@/hooks/useAssistantDrawer";
 import { guessCategory } from "@/lib/assistant";
@@ -17,20 +18,62 @@ import { UndoToast } from "@/components/shell/UndoToast";
 import { OverviewView } from "@/components/overview/OverviewView";
 import { HabitsView } from "@/components/habits/HabitsView";
 import { CalendarView } from "@/components/calendar/CalendarView";
-import { GoalsView } from "@/components/goals/GoalsView";
 import { AssistantDrawer } from "@/components/assistant/AssistantDrawer";
 import { AssistantView } from "@/components/assistant/AssistantView";
 import { GroceriesMealsView } from "@/components/groceries/GroceriesMealsView";
-import { JournalView } from "@/components/journal/JournalView";
 import { WellnessView } from "@/components/wellness/WellnessView";
-import { FinanceView } from "@/components/finance/FinanceView";
-import { BookshelfView } from "@/components/bookshelf/BookshelfView";
-import { ProjectsView } from "@/components/projects/ProjectsView";
-import { YearReviewView } from "@/components/review/YearReviewView";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { CloudSyncModal } from "@/components/settings/CloudSyncModal";
 import { EmailSummaryModal } from "@/components/settings/EmailSummaryModal";
 import { SampleDataOnboardingModal } from "@/components/settings/SampleDataOnboardingModal";
+
+function ModuleSkeleton() {
+  return (
+    <div
+      className="mx-auto max-w-6xl space-y-4 p-4 md:p-6"
+      aria-busy="true"
+      aria-label="Loading module"
+    >
+      <div className="h-24 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="h-56 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]" />
+        <div className="h-56 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]" />
+      </div>
+    </div>
+  );
+}
+
+const GoalsView = dynamic(
+  () => import("@/components/goals/GoalsView").then((m) => m.GoalsView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const JournalView = dynamic(
+  () => import("@/components/journal/JournalView").then((m) => m.JournalView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const FinanceView = dynamic(
+  () => import("@/components/finance/FinanceView").then((m) => m.FinanceView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const BookshelfView = dynamic(
+  () =>
+    import("@/components/bookshelf/BookshelfView").then(
+      (m) => m.BookshelfView
+    ),
+  { loading: () => <ModuleSkeleton /> }
+);
+const ProjectsView = dynamic(
+  () =>
+    import("@/components/projects/ProjectsView").then((m) => m.ProjectsView),
+  { loading: () => <ModuleSkeleton /> }
+);
+const YearReviewView = dynamic(
+  () =>
+    import("@/components/review/YearReviewView").then(
+      (m) => m.YearReviewView
+    ),
+  { loading: () => <ModuleSkeleton /> }
+);
 
 export function AppShell() {
   const [activeRoute, setActiveRoute] = useState<NavRouteId>("overview");
@@ -91,6 +134,21 @@ export function AppShell() {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", planner.settings.theme);
   }, [planner.settings.theme]);
+
+  // Support PWA manifest shortcut deep-links (?module=focus|finance|journal)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mod = params.get("module");
+    if (mod === "focus") {
+      setActiveRoute("overview");
+      setFocusMinutes(25);
+      setFocusTrigger((c) => c + 1);
+    } else if (mod === "finance") {
+      setActiveRoute("finance");
+    } else if (mod === "journal") {
+      setActiveRoute("journal");
+    }
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

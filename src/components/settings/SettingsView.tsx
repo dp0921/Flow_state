@@ -25,8 +25,10 @@ import {
   THEMES,
 } from "@/config/app";
 import { validateBackupJSON } from "@/db/backupSchema";
+import { checkStorageHealth, StorageHealthReport } from "@/db/storageHealth";
 import { getByokGeminiKey, setByokGeminiKey } from "@/lib/ai/assistantRouter";
 import { toLocalDateKey } from "@/lib/date";
+import { getDictionary } from "@/lib/i18n";
 import { usePwaInstall } from "@/lib/pwaInstall";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { extractPayload } from "@/store/createPlannerSlice";
@@ -71,13 +73,17 @@ export function SettingsView() {
   );
   const [byokInput, setByokInput] = useState("");
   const [byokSaved, setByokSaved] = useState(false);
+  const [storageHealth, setStorageHealth] =
+    useState<StorageHealthReport | null>(null);
 
   useEffect(() => {
     setByokInput(getByokGeminiKey());
+    void checkStorageHealth().then(setStorageHealth);
   }, []);
 
   const assistantMode: AssistantPrivacyMode =
     planner.settings.assistantPrivacyMode ?? "privacy_proxy";
+  const dict = getDictionary(planner.settings.language ?? "en");
 
   const showToast = (msg: string) => {
     setSavedNotice(msg);
@@ -127,7 +133,7 @@ export function SettingsView() {
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
         <div>
           <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-            Account &amp; Storage
+            {dict.settings.accountStorage}
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
             {isDemoMode
@@ -188,7 +194,7 @@ export function SettingsView() {
         {/* Left: Make it yours */}
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-6">
           <h3 className="font-heading mb-4 text-2xl text-[var(--text-primary)]">
-            Make it yours
+            {dict.settings.makeItYours}
           </h3>
 
           <form onSubmit={handleSaveProfile} className="space-y-4">
@@ -197,7 +203,7 @@ export function SettingsView() {
                 htmlFor="settings-name"
                 className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
               >
-                Your name
+                {dict.settings.yourName}
               </label>
               <input
                 id="settings-name"
@@ -214,7 +220,7 @@ export function SettingsView() {
                   htmlFor="settings-water-goal"
                   className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Daily glasses
+                  {dict.settings.dailyGlasses}
                 </label>
                 <input
                   id="settings-water-goal"
@@ -232,7 +238,7 @@ export function SettingsView() {
                   htmlFor="settings-currency"
                   className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Currency
+                  {dict.settings.currency}
                 </label>
                 <select
                   id="settings-currency"
@@ -257,7 +263,7 @@ export function SettingsView() {
                   htmlFor="settings-water-unit"
                   className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Water unit
+                  {dict.settings.waterUnit}
                 </label>
                 <select
                   id="settings-water-unit"
@@ -279,13 +285,13 @@ export function SettingsView() {
               type="submit"
               className="rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
             >
-              Save changes
+              {dict.settings.saveChanges}
             </button>
           </form>
 
           <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
             <span className="mb-2.5 block text-xs font-semibold text-[var(--text-secondary)]">
-              Colour themes
+              {dict.settings.colourThemes}
             </span>
             <div className="flex flex-wrap gap-2">
               {THEMES.map((t) => {
@@ -316,7 +322,7 @@ export function SettingsView() {
           <div className="mt-5 grid grid-cols-1 gap-4 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
             <div>
               <span className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]">
-                Language
+                {dict.settings.language}
               </span>
               <div className="language-selector-group flex flex-wrap gap-1.5">
                 {LANGUAGES.map((lang) => {
@@ -347,7 +353,7 @@ export function SettingsView() {
 
             <div>
               <span className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]">
-                Category colours
+                {dict.settings.categoryColours}
               </span>
               <div className="flex flex-wrap gap-2">
                 {(Object.keys(CATEGORY_LABELS) as PlannerCategory[]).map(
@@ -386,7 +392,7 @@ export function SettingsView() {
             <div className="mb-2 flex items-center gap-1.5">
               <Shield className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
               <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                AI Executive Assistant Privacy
+                {dict.settings.aiPrivacy}
               </span>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -473,7 +479,7 @@ export function SettingsView() {
         <div className="space-y-4 lg:col-span-6">
           <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
             <h3 className="font-heading text-2xl text-[var(--text-primary)]">
-              Local Backup &amp; Portability
+              {dict.settings.localBackup}
             </h3>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
               Serialize all IndexedDB stores into a timestamped JSON file, validate and restore from disk, or test safely in Demo Mode.
@@ -486,7 +492,7 @@ export function SettingsView() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
               >
                 <Download className="h-3.5 w-3.5" />
-                Download Local JSON Backup
+                {dict.settings.downloadBackup}
               </button>
 
               <button
@@ -495,7 +501,7 @@ export function SettingsView() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10"
               >
                 <Upload className="h-3.5 w-3.5" />
-                Restore from File
+                {dict.settings.restoreFromFile}
               </button>
 
               {isDemoMode && (
@@ -516,7 +522,7 @@ export function SettingsView() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/20"
                 >
                   <History className="h-3.5 w-3.5" />
-                  Simulate Backup Snapshot
+                  {dict.settings.simulateBackup}
                 </button>
               )}
 
@@ -551,7 +557,7 @@ export function SettingsView() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Clear sample data
+                {dict.settings.clearSampleData}
               </button>
 
               <button
@@ -563,7 +569,7 @@ export function SettingsView() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-white/10"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Restore sample data
+                {dict.settings.restoreSampleData}
               </button>
             </div>
 
@@ -583,6 +589,37 @@ export function SettingsView() {
               >
                 {importError}
               </p>
+            )}
+
+            {storageHealth && (
+              <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--text-secondary)]">
+                    IndexedDB Storage Health
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      storageHealth.persisted
+                        ? "bg-[var(--status-success)]/15 text-[var(--status-success)]"
+                        : "bg-white/5 text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {storageHealth.persisted ? "Persistent Granted" : "Standard"}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-primary)] transition-all"
+                    style={{ width: `${Math.max(2, storageHealth.percentUsed)}%` }}
+                  />
+                </div>
+                <p className="tabular-nums mt-1.5 text-[11px] text-[var(--text-muted)]">
+                  {storageHealth.usageMB} MB used
+                  {storageHealth.quotaMB > 0
+                    ? ` of ${storageHealth.quotaMB.toLocaleString()} MB quota`
+                    : ""}
+                </p>
+              </div>
             )}
           </section>
 

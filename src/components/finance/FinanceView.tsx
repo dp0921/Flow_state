@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { format, subMonths } from "date-fns";
 import { Check, Download, Plus, Receipt, Trash2, TrendingDown, TrendingUp } from "lucide-react";
-import { formatToolbarDate, parseLocalDateKey } from "@/lib/date";
+import { parseLocalDateKey } from "@/lib/date";
 import {
   computeCategoryPercentages,
   computeMonthlyFinanceSummary,
   formatCurrency,
 } from "@/lib/finance";
+import { formatLocalizedMonthYear, formatLocalizedToolbarDate, getDictionary } from "@/lib/i18n";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { Transaction } from "@/types/planner";
 import { TransactionModal } from "@/components/finance/TransactionModal";
+import { VirtualizedList } from "@/components/ui/VirtualizedList";
 
 export function FinanceView() {
   const planner = useActivePlanner();
@@ -24,11 +26,13 @@ export function FinanceView() {
   const [billAmount, setBillAmount] = useState("");
   const [billDay, setBillDay] = useState("5");
 
+  const language = planner.settings.language ?? "en";
+  const dict = getDictionary(language);
   const anchorDate = parseLocalDateKey(planner.selectedDate);
   const monthPrefix = planner.selectedDate.slice(0, 7);
   const prevMonthPrefix = format(subMonths(anchorDate, 1), "yyyy-MM");
   const prevMonthLabel = format(subMonths(anchorDate, 1), "MMM");
-  const monthLabel = format(anchorDate, "MMMM yyyy");
+  const monthLabel = formatLocalizedMonthYear(planner.selectedDate, language);
   const baseSummary = computeMonthlyFinanceSummary(
     planner.transactions,
     monthPrefix,
@@ -143,7 +147,16 @@ export function FinanceView() {
             </div>
             <div className="flex items-center justify-between py-3">
               <dt className="text-[var(--text-secondary)]">
-                Expense{paidBills.length > 0 ? " (incl. bills)" : ""}
+                {dict.finance.income}
+              </dt>
+              <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
+                {formatCurrency(baseSummary.income, sym, language)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between py-3">
+              <dt className="text-[var(--text-secondary)]">
+                {dict.finance.expense}
+                {paidBills.length > 0 ? " (incl. bills)" : ""}
               </dt>
               <dd className="flex items-center gap-2">
                 {momDeltaPct !== null && (
@@ -165,14 +178,16 @@ export function FinanceView() {
                   </span>
                 )}
                 <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                  {formatCurrency(totalExpense, sym)}
+                  {formatCurrency(totalExpense, sym, language)}
                 </span>
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
-              <dt className="text-[var(--text-secondary)]">Savings</dt>
+              <dt className="text-[var(--text-secondary)]">
+                {dict.finance.savings}
+              </dt>
               <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(baseSummary.savings, sym)}
+                {formatCurrency(baseSummary.savings, sym, language)}
               </dd>
             </div>
           </dl>
@@ -182,7 +197,7 @@ export function FinanceView() {
               htmlFor="monthly-budget-input"
               className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
             >
-              Monthly expense budget ({sym})
+              {dict.finance.monthlyBudget} ({sym})
             </label>
             <input
               id="monthly-budget-input"
@@ -211,8 +226,8 @@ export function FinanceView() {
                 overBudget ? "text-rose-300" : "text-[var(--text-primary)]"
               }`}
             >
-              {formatCurrency(Math.abs(remainingBudget), sym)}{" "}
-              {overBudget ? "over budget" : "remaining"}
+              {formatCurrency(Math.abs(remainingBudget), sym, language)}{" "}
+              {overBudget ? dict.finance.overBudget : dict.finance.remaining}
             </p>
           </div>
         </section>
@@ -221,7 +236,7 @@ export function FinanceView() {
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-              Transactions
+              {dict.finance.transactions}
             </h2>
             <div className="flex items-center gap-2">
               <button
@@ -230,7 +245,7 @@ export function FinanceView() {
                 className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-white/10"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export CSV
+                {dict.finance.exportCsv}
               </button>
               <button
                 type="button"
@@ -248,23 +263,26 @@ export function FinanceView() {
 
           {monthTransactions.length === 0 ? (
             <p className="py-8 text-center text-xs text-[var(--text-muted)]">
-              No transactions for {monthLabel}.
+              {dict.finance.noTransactionsYet} {monthLabel}.
             </p>
           ) : (
-            <ul className="divide-y divide-[var(--border-subtle)]">
-              {monthTransactions.map((tx) => (
-                <li
-                  key={tx.id}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-1"
-                >
+            <VirtualizedList
+              items={monthTransactions}
+              itemHeight={66}
+              maxHeight={420}
+              threshold={100}
+              className="divide-y divide-[var(--border-subtle)]"
+              getKey={(tx) => tx.id}
+              renderItem={(tx) => (
+                <div className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[var(--text-primary)]">
                       {tx.title}
                     </p>
                     <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
-                      {formatToolbarDate(tx.date)} ·{" "}
+                      {formatLocalizedToolbarDate(tx.date, language)} ·{" "}
                       <span className="capitalize">{tx.type}</span> ·{" "}
-                      {tx.category} · {formatCurrency(tx.amount, sym)}
+                      {tx.category} · {formatCurrency(tx.amount, sym, language)}
                     </p>
                   </div>
                   <button
@@ -277,9 +295,9 @@ export function FinanceView() {
                   >
                     Edit
                   </button>
-                </li>
-              ))}
-            </ul>
+                </div>
+              )}
+            />
           )}
         </section>
       </div>
@@ -288,7 +306,7 @@ export function FinanceView() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-6">
           <h3 className="font-heading text-xl text-[var(--text-primary)]">
-            Where it went
+            {dict.finance.whereItWent}
           </h3>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">
             Category breakdown across expenses and paid bills for {monthLabel}.
@@ -296,7 +314,7 @@ export function FinanceView() {
 
           {categoryBreakdown.length === 0 ? (
             <p className="py-6 text-xs text-[var(--text-muted)]">
-              No expenses recorded this month yet.
+              {dict.finance.noExpensesYet}
             </p>
           ) : (
             <ul className="mt-4 space-y-3">
@@ -307,7 +325,8 @@ export function FinanceView() {
                       {row.category}
                     </span>
                     <span className="tabular-nums text-[var(--text-secondary)]">
-                      {formatCurrency(row.amount, sym)} · {row.percentage}%
+                      {formatCurrency(row.amount, sym, language)} ·{" "}
+                      {row.percentage}%
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-white/10">
@@ -327,7 +346,7 @@ export function FinanceView() {
             <div className="flex items-center gap-2">
               <Receipt className="h-4 w-4 text-[var(--accent-soft)]" />
               <h3 className="font-heading text-xl text-[var(--text-primary)]">
-                Recurring bills
+                {dict.finance.recurringBills}
               </h3>
             </div>
             <span className="tabular-nums text-xs text-[var(--text-muted)]">

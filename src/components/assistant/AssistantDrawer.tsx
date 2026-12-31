@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useRef } from "react";
 import { Bot, X } from "lucide-react";
 import { NavRouteId } from "@/config/app";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { FocalEntityContext } from "@/types/assistant";
 
@@ -25,14 +26,8 @@ export function AssistantDrawer({
   onNavigate,
   onStartFocusMinutes,
 }: AssistantDrawerProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  const drawerRef = useRef<HTMLElement>(null);
+  useFocusTrap(drawerRef, open, onClose);
 
   return (
     <>
@@ -64,7 +59,10 @@ export function AssistantDrawer({
             onClick={onClose}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-strong)] bg-[var(--bg-card)] p-5 shadow-2xl">
+          <aside
+            ref={drawerRef}
+            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border-strong)] bg-[var(--bg-card)] p-5 shadow-2xl"
+          >
             <div className="mb-2 flex justify-end">
               <button
                 type="button"

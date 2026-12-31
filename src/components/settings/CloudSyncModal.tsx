@@ -1,19 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   CheckCircle2,
   Cloud,
   CloudDownload,
   CloudUpload,
+  Copy,
+  GitMerge,
+  KeyRound,
   Lock,
   LogOut,
   Mail,
   RefreshCw,
   ShieldCheck,
+  Unlock,
   X,
 } from "lucide-react";
 import { APP_NAME } from "@/config/app";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { usePlannerMode } from "@/store/PlannerContext";
 
@@ -27,6 +32,12 @@ export function CloudSyncModal() {
     syncError,
     lastSyncedAt,
     pendingConflict,
+    e2eeEnabled,
+    e2eeLockedEnvelope,
+    enableE2eePassphrase,
+    unlockCloudWithPassphrase,
+    disableE2eePassphrase,
+    mergeCloudAndLocal,
     cloudModalOpen,
     setCloudModalOpen,
     signInWithPassword,
@@ -41,18 +52,19 @@ export function CloudSyncModal() {
   const [tab, setTab] = useState<AuthTab>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passphraseInput, setPassphraseInput] = useState("");
+  const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!cloudModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setCloudModalOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cloudModalOpen, setCloudModalOpen]);
+  const closeModal = useCallback(
+    () => setCloudModalOpen(false),
+    [setCloudModalOpen]
+  );
+
+  useFocusTrap(modalRef, cloudModalOpen, closeModal);
 
   if (!cloudModalOpen) return null;
 
@@ -119,7 +131,10 @@ export function CloudSyncModal() {
         onClick={() => setCloudModalOpen(false)}
       />
 
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-6 shadow-2xl">
+      <div
+        ref={modalRef}
+        className="relative z-10 w-full max-w-md rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-6 shadow-2xl"
+      >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-soft)]/30 bg-[var(--accent-primary)]/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--accent-soft)]">
@@ -183,6 +198,44 @@ export function CloudSyncModal() {
               </p>
             )}
 
+            {e2eeLockedEnvelope && (
+              <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-amber-200">
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Encrypted cloud backup locked</span>
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                  Enter your E2EE sync passphrase to decrypt and inspect your remote snapshot cleanly.
+                </p>
+                <div className="mt-2.5 flex items-center gap-2">
+                  <input
+                    type="password"
+                    value={passphraseInput}
+                    onChange={(e) => setPassphraseInput(e.target.value)}
+                    placeholder="Enter E2EE passphrase..."
+                    aria-label="Unlock E2EE passphrase"
+                    className="min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await unlockCloudWithPassphrase(passphraseInput);
+                      if (!res.ok) setErrorMsg(res.error ?? "Wrong passphrase");
+                      else {
+                        setErrorMsg(null);
+                        setPassphraseInput("");
+                        setFeedback("Encrypted snapshot unlocked ✓");
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                  >
+                    <Unlock className="h-3 w-3" />
+                    Unlock
+                  </button>
+                </div>
+              </div>
+            )}
+
             {pendingConflict && (
               <div className="rounded-xl border border-[var(--accent-soft)]/35 bg-[var(--accent-primary)]/10 p-3.5 text-xs">
                 <p className="font-semibold text-[var(--text-primary)]">
@@ -192,10 +245,21 @@ export function CloudSyncModal() {
                   Cloud snapshot saved{" "}
                   {new Date(pendingConflict.updatedAt).toLocaleString()} (
                   {pendingConflict.payload.habits.length} habits,{" "}
-                  {pendingConflict.payload.tasks.length} tasks). Choose which
-                  copy to keep:
+                  {pendingConflict.payload.tasks.length} tasks). Choose how to reconcile:
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={isDemoMode || syncStatus === "syncing"}
+                    onClick={async () => {
+                      const ok = await mergeCloudAndLocal();
+                      if (ok) setFeedback("Smart merged both devices & synced ✓");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+                  >
+                    <GitMerge className="h-3.5 w-3.5" />
+                    Smart Merge
+                  </button>
                   <button
                     type="button"
                     disabled={isDemoMode || syncStatus === "syncing"}
@@ -223,6 +287,90 @@ export function CloudSyncModal() {
                 </div>
               </div>
             )}
+
+            {/* Zero-Knowledge E2EE Passphrase & Recovery Key Setup */}
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                  <KeyRound className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
+                  Zero-Knowledge E2EE Sync
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    e2eeEnabled
+                      ? "bg-[var(--status-success)]/15 text-[var(--status-success)]"
+                      : "bg-white/5 text-[var(--text-muted)]"
+                  }`}
+                >
+                  {e2eeEnabled ? "AES-GCM Active" : "Optional"}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                Derives a 256-bit AES-GCM key locally (PBKDF2 310k). Supabase only stores ciphertext.
+              </p>
+
+              <div className="mt-2.5 flex items-center gap-2">
+                <input
+                  type="password"
+                  value={passphraseInput}
+                  onChange={(e) => setPassphraseInput(e.target.value)}
+                  placeholder={
+                    e2eeEnabled
+                      ? "Update E2EE passphrase..."
+                      : "Set sync passphrase (min 8 chars)..."
+                  }
+                  aria-label="E2EE sync passphrase"
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  disabled={passphraseInput.trim().length < 8}
+                  onClick={async () => {
+                    const { recoveryKey: rk } = await enableE2eePassphrase(
+                      passphraseInput
+                    );
+                    setRecoveryKey(rk);
+                    setPassphraseInput("");
+                    setFeedback("E2EE enabled ✓ Save your 24-char recovery key.");
+                  }}
+                  className="rounded-lg bg-[var(--accent-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-40"
+                >
+                  Enable E2EE
+                </button>
+                {e2eeEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      disableE2eePassphrase();
+                      setRecoveryKey(null);
+                      setFeedback("E2EE passphrase cleared from this browser.");
+                    }}
+                    className="rounded-lg border border-[var(--border-subtle)] px-2 py-1.5 text-[10.5px] text-[var(--text-muted)] hover:bg-white/5"
+                  >
+                    Lock
+                  </button>
+                )}
+              </div>
+
+              {recoveryKey && (
+                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[var(--status-success)]/35 bg-[var(--status-success)]/10 px-2.5 py-1.5">
+                  <code className="text-[11px] font-mono text-[var(--text-primary)]">
+                    {recoveryKey}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(recoveryKey);
+                      setFeedback("Recovery key copied ✓");
+                    }}
+                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10.5px] font-semibold text-[var(--status-success)] hover:bg-white/10"
+                  >
+                    <Copy className="h-3 w-3" />
+                    Copy
+                  </button>
+                </div>
+              )}
+            </div>
 
             {syncError && (
               <p

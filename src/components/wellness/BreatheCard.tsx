@@ -16,6 +16,16 @@ const PHASE_CONFIG: Record<
 export function BreatheCard() {
   const [phase, setPhase] = useState<BreathPhase>("idle");
   const [secondsLeft, setSecondsLeft] = useState<number>(4);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    setReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
 
   useEffect(() => {
     if (phase === "idle") return;
@@ -42,9 +52,15 @@ export function BreatheCard() {
     }
   };
 
-  const activeScale = phase === "idle" ? 1 : PHASE_CONFIG[phase].scale;
-  const transitionDuration =
-    phase === "inhale" ? "4000ms" : phase === "exhale" ? "6000ms" : "400ms";
+  const activeScale =
+    reducedMotion || phase === "idle" ? 1 : PHASE_CONFIG[phase].scale;
+  const transitionDuration = reducedMotion
+    ? "0ms"
+    : phase === "inhale"
+    ? "4000ms"
+    : phase === "exhale"
+    ? "6000ms"
+    : "400ms";
 
   return (
     <section

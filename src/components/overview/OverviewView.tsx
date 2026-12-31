@@ -16,6 +16,7 @@ import {
 import { DEFAULT_CATEGORY_COLORS, NavRouteId } from "@/config/app";
 import { guessCategory } from "@/lib/assistant";
 import { shiftDateKey } from "@/lib/date";
+import { getDictionary } from "@/lib/i18n";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import {
@@ -157,6 +158,7 @@ export function OverviewView({
   const categoryColors =
     planner.settings.categoryColors ?? DEFAULT_CATEGORY_COLORS;
   const language = planner.settings.language ?? "en";
+  const dict = getDictionary(language);
 
   const dayBlocks = (planner.scheduleBlocks ?? []).filter(
     (b) => b.date === planner.selectedDate
@@ -352,7 +354,7 @@ export function OverviewView({
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <h3 className="font-heading text-xl text-[var(--text-primary)]">
-                  Daily habits
+                  {dict.overview.dailyHabits}
                 </h3>
                 <button
                   type="button"
@@ -360,7 +362,7 @@ export function OverviewView({
                   className="inline-flex items-center gap-1 tabular-nums text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
                   <span>
-                    {completedCount} / {activeHabits.length} done
+                    {completedCount} / {activeHabits.length} {dict.overview.doneSuffix}
                   </span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -460,14 +462,14 @@ export function OverviewView({
                           }
                           className="font-semibold text-white hover:underline"
                         >
-                          {done ? "Undo" : "Mark done"}
+                          {done ? dict.overview.undo : dict.overview.markDone}
                         </button>
                         <button
                           type="button"
                           onClick={() => onNavigate("habits")}
                           className="text-white/75 hover:text-white"
                         >
-                          Details
+                          {dict.overview.details}
                         </button>
                       </div>
                     </div>
@@ -485,10 +487,10 @@ export function OverviewView({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h3 className="font-heading text-xl text-[var(--text-primary)]">
-                    Today&apos;s tasks
+                    {dict.overview.todaysTasks}
                   </h3>
                   <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-soft)]">
-                    {remainingTasksCount} left
+                    {remainingTasksCount} {dict.overview.leftSuffix}
                   </span>
                 </div>
 
@@ -518,7 +520,7 @@ export function OverviewView({
               <ul className="max-h-[195px] space-y-2 overflow-y-auto pr-1">
                 {filteredTasks.length === 0 ? (
                   <li className="py-6 text-center text-xs text-[var(--text-muted)]">
-                    No tasks match this filter.
+                    {dict.overview.noTasksMatch}
                   </li>
                 ) : (
                   filteredTasks.map((t) => (
@@ -604,7 +606,7 @@ export function OverviewView({
                 type="text"
                 value={quickTaskTitle}
                 onChange={(e) => setQuickTaskTitle(e.target.value)}
-                placeholder="+ Add a task for today..."
+                placeholder={dict.overview.addTaskPlaceholder}
                 aria-label="Quick add task for today"
                 className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
@@ -648,14 +650,14 @@ export function OverviewView({
             <div>
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-heading text-xl text-[var(--text-primary)]">
-                  Mood & Energy
+                  {dict.overview.moodAndEnergy}
                 </h3>
                 <span className="tabular-nums text-xs font-medium text-[var(--status-success)]">
                   {activeMoodLabel} · {energyPips}/5
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Quick daily check-in
+                {dict.overview.quickCheckIn}
               </p>
 
               <div
@@ -686,7 +688,9 @@ export function OverviewView({
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between text-xs">
-                <span className="text-[var(--text-muted)]">Energy level</span>
+                <span className="text-[var(--text-muted)]">
+                  {dict.overview.energyLevel}
+                </span>
                 <span className="tabular-nums font-medium text-[var(--text-primary)]">
                   {wellness.energyPercent}%
                 </span>

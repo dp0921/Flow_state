@@ -1,13 +1,13 @@
 {
-  "name": "flow_state — Digital Life Planner",
+  "name": "flow_state — Personal OS",
   "short_name": "flow_state",
   "description": "A calm, local-first digital life planner to plan your days, build consistent habits, and achieve goals.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#081627",
-  "theme_color": "#0f1830",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
   "icons": [
     {
       "src": "/icons/icon.svg",
@@ -23,7 +23,25 @@
     {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Start Focus Timer",
+      "short_name": "Focus 25m",
+      "url": "/app?module=focus"
+    },
+    {
+      "name": "Quick Expense",
+      "short_name": "Log Expense",
+      "url": "/app?module=finance&action=new"
+    },
+    {
+      "name": "Open Journal",
+      "short_name": "Journal",
+      "url": "/app?module=journal"
     }
   ]
 }
