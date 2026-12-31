@@ -199,6 +199,11 @@ export interface AssistantMessage {
   timestamp: string;
 }
 
+export type AssistantPrivacyMode =
+  | "offline_only"
+  | "privacy_proxy"
+  | "byok";
+
 export interface UserSettings {
   name: string;
   dailyWaterGoal: number;
@@ -208,6 +213,7 @@ export interface UserSettings {
   theme: ThemeId;
   language?: LanguageCode;
   categoryColors?: CategoryColorMap;
+  assistantPrivacyMode?: AssistantPrivacyMode;
 }
 
 export interface Snapshot {

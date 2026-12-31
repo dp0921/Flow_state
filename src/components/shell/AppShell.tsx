@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavRouteId } from "@/config/app";
+import { useAssistantDrawerShortcut } from "@/hooks/useAssistantDrawer";
 import { guessCategory } from "@/lib/assistant";
 import { useActiveYear } from "@/store/ActiveYearContext";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
 import { UndoToastProvider } from "@/store/UndoToastContext";
+import { FocalEntityContext } from "@/types/assistant";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopToolbar } from "@/components/shell/TopToolbar";
 import { NewTaskModal } from "@/components/shell/NewTaskModal";
@@ -16,6 +18,7 @@ import { OverviewView } from "@/components/overview/OverviewView";
 import { HabitsView } from "@/components/habits/HabitsView";
 import { CalendarView } from "@/components/calendar/CalendarView";
 import { GoalsView } from "@/components/goals/GoalsView";
+import { AssistantDrawer } from "@/components/assistant/AssistantDrawer";
 import { AssistantView } from "@/components/assistant/AssistantView";
 import { GroceriesMealsView } from "@/components/groceries/GroceriesMealsView";
 import { JournalView } from "@/components/journal/JournalView";
@@ -39,12 +42,51 @@ export function AppShell() {
   const [focusMinutes, setFocusMinutes] = useState<number | undefined>(
     undefined
   );
+  const [assistantDrawerOpen, setAssistantDrawerOpen] = useState(false);
+  const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
+
+  useAssistantDrawerShortcut(() => setAssistantDrawerOpen((o) => !o));
 
   const planner = useActivePlanner();
   const { isDemoMode, exitDemoMode } = usePlannerMode();
   const { setActiveYear } = useActiveYear();
   const { user, setCloudModalOpen } = useCloudSync();
   const language = planner.settings.language ?? "en";
+
+  const focusedEntity = useMemo<FocalEntityContext | undefined>(() => {
+    if (activeRoute === "projects") {
+      const targetProj =
+        planner.projects.find((p) => p.id === focusedProjectId && !p.archived) ??
+        planner.projects.find((p) => !p.archived);
+      if (targetProj) {
+        return {
+          type: "project",
+          id: targetProj.id,
+          title: targetProj.title,
+          summary: `${targetProj.status} · ${targetProj.milestones.length} milestones`,
+        };
+      }
+    }
+    if (activeRoute === "bookshelf" && planner.books.length > 0) {
+      const b = planner.books[0];
+      return {
+        type: "book",
+        id: b.id,
+        title: b.title,
+        summary: `${b.progressPercent}% read`,
+      };
+    }
+    if (activeRoute === "goals" && planner.goals.length > 0) {
+      const g = planner.goals[0];
+      return {
+        type: "goal",
+        id: g.id,
+        title: g.title,
+        summary: `${g.progress}% progress`,
+      };
+    }
+    return undefined;
+  }, [activeRoute, focusedProjectId, planner.books, planner.goals, planner.projects]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", planner.settings.theme);
@@ -98,6 +140,7 @@ export function AppShell() {
               setFocusMinutes(mins);
               setFocusTrigger((c) => c + 1);
             }}
+            focusedEntity={focusedEntity}
           />
         );
       case "groceries":
@@ -111,7 +154,9 @@ export function AppShell() {
       case "bookshelf":
         return <BookshelfView />;
       case "projects":
-        return <ProjectsView />;
+        return (
+          <ProjectsView onSelectProjectForAi={(id) => setFocusedProjectId(id)} />
+        );
       case "year-review":
         return <YearReviewView />;
       case "settings":
@@ -205,6 +250,18 @@ export function AppShell() {
         <EmailSummaryModal />
         <SampleDataOnboardingModal />
         <UndoToast />
+        <AssistantDrawer
+          open={assistantDrawerOpen}
+          onToggle={() => setAssistantDrawerOpen((o) => !o)}
+          onClose={() => setAssistantDrawerOpen(false)}
+          activeRoute={activeRoute}
+          focusedEntity={focusedEntity}
+          onNavigate={setActiveRoute}
+          onStartFocusMinutes={(mins) => {
+            setFocusMinutes(mins);
+            setFocusTrigger((c) => c + 1);
+          }}
+        />
       </div>
     </UndoToastProvider>
   );

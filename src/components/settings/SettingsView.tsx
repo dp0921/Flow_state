@@ -1,14 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
   Cloud,
   Download,
   History,
+  KeyRound,
   Mail,
   RotateCcw,
+  Shield,
   Smartphone,
   Trash2,
   Upload,
@@ -23,13 +25,19 @@ import {
   THEMES,
 } from "@/config/app";
 import { validateBackupJSON } from "@/db/backupSchema";
+import { getByokGeminiKey, setByokGeminiKey } from "@/lib/ai/assistantRouter";
 import { toLocalDateKey } from "@/lib/date";
 import { usePwaInstall } from "@/lib/pwaInstall";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { extractPayload } from "@/store/createPlannerSlice";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
 import { usePlannerStore } from "@/store/usePlannerStore";
-import { CurrencySymbol, PlannerDataPayload, WaterUnit } from "@/types/planner";
+import {
+  AssistantPrivacyMode,
+  CurrencySymbol,
+  PlannerDataPayload,
+  WaterUnit,
+} from "@/types/planner";
 
 const CURRENCIES: CurrencySymbol[] = ["₹", "$", "€", "£"];
 
@@ -61,6 +69,15 @@ export function SettingsView() {
   const [simulatedSnapshot, setSimulatedSnapshot] = useState<string | null>(
     null
   );
+  const [byokInput, setByokInput] = useState("");
+  const [byokSaved, setByokSaved] = useState(false);
+
+  useEffect(() => {
+    setByokInput(getByokGeminiKey());
+  }, []);
+
+  const assistantMode: AssistantPrivacyMode =
+    planner.settings.assistantPrivacyMode ?? "privacy_proxy";
 
   const showToast = (msg: string) => {
     setSavedNotice(msg);
@@ -363,6 +380,92 @@ export function SettingsView() {
                 )}
               </div>
             </div>
+          </div>
+
+          <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
+            <div className="mb-2 flex items-center gap-1.5">
+              <Shield className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                AI Executive Assistant Privacy
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {(
+                [
+                  {
+                    id: "offline_only",
+                    label: "Offline Only",
+                    desc: "Zero network calls",
+                  },
+                  {
+                    id: "privacy_proxy",
+                    label: "Privacy Proxy",
+                    desc: "PII-scrubbed edge proxy",
+                  },
+                  {
+                    id: "byok",
+                    label: "BYOK Gemini",
+                    desc: "Your private API key",
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = assistantMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      planner.updateSettings({
+                        assistantPrivacyMode: opt.id,
+                      })
+                    }
+                    aria-pressed={active}
+                    className={`rounded-xl border p-2.5 text-left transition-colors ${
+                      active
+                        ? "border-[var(--accent-soft)] bg-white/10 text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-white/[0.03] text-[var(--text-secondary)] hover:bg-white/5"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold">{opt.label}</p>
+                    <p className="mt-0.5 text-[10.5px] text-[var(--text-muted)]">
+                      {opt.desc}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {assistantMode === "byok" && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2.5">
+                <KeyRound className="h-3.5 w-3.5 shrink-0 text-[var(--accent-soft)]" />
+                <input
+                  type="password"
+                  value={byokInput}
+                  onChange={(e) => {
+                    setByokInput(e.target.value);
+                    setByokSaved(false);
+                  }}
+                  placeholder="Paste Gemini API key (stored only in localStorage)..."
+                  aria-label="Gemini BYOK API key"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setByokGeminiKey(byokInput);
+                    setByokSaved(true);
+                    showToast(
+                      byokInput.trim()
+                        ? "BYOK key saved locally ✓"
+                        : "BYOK key cleared ✓"
+                    );
+                  }}
+                  className="rounded-lg bg-[var(--accent-primary)] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                >
+                  {byokSaved ? "Saved ✓" : "Save key"}
+                </button>
+              </div>
+            )}
           </div>
         </section>
 

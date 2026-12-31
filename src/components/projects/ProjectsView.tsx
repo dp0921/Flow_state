@@ -46,7 +46,11 @@ function normalizeKanbanStatus(status: ProjectStatus): KanbanColumnId {
   return "active";
 }
 
-export function ProjectsView() {
+interface ProjectsViewProps {
+  onSelectProjectForAi?: (projectId: string) => void;
+}
+
+export function ProjectsView({ onSelectProjectForAi }: ProjectsViewProps) {
   const planner = useActivePlanner();
   const { activeYear } = useActiveYear();
   const { runWithUndo } = useUndoToast();
@@ -91,6 +95,7 @@ export function ProjectsView() {
   };
 
   const openEditModal = (project: Project) => {
+    onSelectProjectForAi?.(project.id);
     setEditingProject(project);
     setTitle(project.title);
     setDescription(project.description);
@@ -160,6 +165,7 @@ export function ProjectsView() {
       <section
         key={project.id}
         draggable={viewMode === "kanban"}
+        onClick={() => onSelectProjectForAi?.(project.id)}
         onDragStart={() => setDraggedProjectId(project.id)}
         onDragEnd={() => setDraggedProjectId(null)}
         className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 transition-colors hover:border-[var(--border-strong)] ${
