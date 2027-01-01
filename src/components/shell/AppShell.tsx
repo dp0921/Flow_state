@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { NavRouteId } from "@/config/app";
+import { NavRouteId, DEFAULT_DATE_ISO } from "@/config/app";
 import { useAssistantDrawerShortcut } from "@/hooks/useAssistantDrawer";
 import { guessCategory } from "@/lib/assistant";
+import { toLocalDateKey } from "@/lib/date";
 import { useActiveYear } from "@/store/ActiveYearContext";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
@@ -26,6 +27,7 @@ import { SettingsView } from "@/components/settings/SettingsView";
 import { CloudSyncModal } from "@/components/settings/CloudSyncModal";
 import { EmailSummaryModal } from "@/components/settings/EmailSummaryModal";
 import { SampleDataOnboardingModal } from "@/components/settings/SampleDataOnboardingModal";
+import { AppleCalendarModal } from "@/components/calendar/AppleCalendarModal";
 
 function ModuleSkeleton() {
   return (
@@ -136,6 +138,7 @@ export function AppShell() {
   }, [planner.settings.theme]);
 
   // Support PWA manifest shortcut deep-links (?module=focus|finance|journal)
+  // and sync non-demo workspace to today's local date after mount.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const mod = params.get("module");
@@ -148,6 +151,15 @@ export function AppShell() {
     } else if (mod === "journal") {
       setActiveRoute("journal");
     }
+    if (!isDemoMode) {
+      const now = new Date();
+      const todayKey = toLocalDateKey(now);
+      if (planner.selectedDate === DEFAULT_DATE_ISO && todayKey !== DEFAULT_DATE_ISO) {
+        setActiveYear(now.getFullYear());
+        planner.setSelectedDate(todayKey);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -305,6 +317,7 @@ export function AppShell() {
         />
 
         <CloudSyncModal />
+        <AppleCalendarModal />
         <EmailSummaryModal />
         <SampleDataOnboardingModal />
         <UndoToast />

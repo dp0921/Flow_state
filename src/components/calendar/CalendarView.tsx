@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { addMonths, format } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { parseLocalDateKey, toLocalDateKey } from "@/lib/date";
+import { useActiveYear } from "@/store/ActiveYearContext";
+import { useCloudSync } from "@/store/CloudSyncContext";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { MonthView } from "@/components/calendar/MonthView";
 import { WeekView } from "@/components/calendar/WeekView";
@@ -18,6 +20,8 @@ interface CalendarViewProps {
 
 export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
   const planner = useActivePlanner();
+  const { setActiveYear } = useActiveYear();
+  const { calendarFeed, setCalendarModalOpen } = useCloudSync();
   const [mode, setMode] = useState<"week" | "month">("week");
 
   const anchor = parseLocalDateKey(planner.selectedDate);
@@ -51,37 +55,64 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
           >
             <ChevronRight className="h-4 w-4" />
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const now = new Date();
+              setActiveYear(now.getFullYear());
+              planner.setSelectedDate(toLocalDateKey(now));
+            }}
+            className="rounded-xl border border-[var(--border-subtle)] bg-white/5 px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+          >
+            Today
+          </button>
         </div>
 
-        <div
-          className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"
-          role="group"
-          aria-label="Calendar view mode"
-        >
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setMode("week")}
-            aria-pressed={mode === "week"}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              mode === "week"
-                ? "bg-[var(--accent-primary)] text-white"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
+            onClick={() => setCalendarModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10"
           >
-            Week
+            <CalendarIcon className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
+            <span>
+              {calendarFeed?.enabled
+                ? "Mac Calendar · Syncing"
+                : "Connect Mac Calendar"}
+            </span>
           </button>
-          <button
-            type="button"
-            onClick={() => setMode("month")}
-            aria-pressed={mode === "month"}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              mode === "month"
-                ? "bg-[var(--accent-primary)] text-white"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
+
+          <div
+            className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"
+            role="group"
+            aria-label="Calendar view mode"
           >
-            Month
-          </button>
+            <button
+              type="button"
+              onClick={() => setMode("week")}
+              aria-pressed={mode === "week"}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                mode === "week"
+                  ? "bg-[var(--accent-primary)] text-white"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("month")}
+              aria-pressed={mode === "month"}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                mode === "month"
+                  ? "bg-[var(--accent-primary)] text-white"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Month
+            </button>
+          </div>
         </div>
       </div>
 

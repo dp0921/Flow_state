@@ -116,53 +116,53 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
     ],
     mealPlans: [
       {
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         breakfast: "Oats with banana & chia",
         lunch: "Paneer spinach bowl",
         dinner: "Roasted veggies & dal",
         snack: "Handful of almonds",
       },
       {
-        date: `${CURRENT_YEAR}-01-05`,
-        breakfast: "Avocado sourdough toast",
-        lunch: "Chickpea grain salad",
-        dinner: "Tofu vegetable stir-fry",
-        snack: "Yogurt & berries",
-      },
-      {
-        date: `${CURRENT_YEAR}-01-06`,
-        breakfast: "Berry protein smoothie",
-        lunch: "Leftover stir-fry",
-        dinner: "Tomato basil soup & toast",
-        snack: "Green tea & fruit",
-      },
-      {
-        date: `${CURRENT_YEAR}-01-07`,
-        breakfast: "Masala omelette & greens",
-        lunch: "Quinoa avocado bowl",
-        dinner: "Homemade pesto pasta",
-        snack: "Roasted chickpeas",
-      },
-      {
-        date: `${CURRENT_YEAR}-01-08`,
-        breakfast: "Oat milk latte & oats",
-        lunch: "Mediterranean wrap",
-        dinner: "Simple khichdi & curd",
-        snack: "Dark chocolate square",
-      },
-      {
-        date: `${CURRENT_YEAR}-01-09`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, 1),
         breakfast: "Poha with peanuts",
         lunch: "Farmers' market bowl",
         dinner: "Weekend family dinner",
         snack: "Citrus slices",
       },
       {
-        date: `${CURRENT_YEAR}-01-10`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, 2),
         breakfast: "Slow Sunday pancakes",
         lunch: "Herb soup & salad",
         dinner: "Prep bowls for the week",
         snack: "Mint herbal tea",
+      },
+      {
+        date: shiftDateKey(DEFAULT_DATE_ISO, 3),
+        breakfast: "Avocado sourdough toast",
+        lunch: "Chickpea grain salad",
+        dinner: "Tofu vegetable stir-fry",
+        snack: "Yogurt & berries",
+      },
+      {
+        date: shiftDateKey(DEFAULT_DATE_ISO, 4),
+        breakfast: "Berry protein smoothie",
+        lunch: "Leftover stir-fry",
+        dinner: "Tomato basil soup & toast",
+        snack: "Green tea & fruit",
+      },
+      {
+        date: shiftDateKey(DEFAULT_DATE_ISO, 5),
+        breakfast: "Masala omelette & greens",
+        lunch: "Quinoa avocado bowl",
+        dinner: "Homemade pesto pasta",
+        snack: "Roasted chickpeas",
+      },
+      {
+        date: shiftDateKey(DEFAULT_DATE_ISO, 6),
+        breakfast: "Oat milk latte & oats",
+        lunch: "Mediterranean wrap",
+        dinner: "Simple khichdi & curd",
+        snack: "Dark chocolate square",
       },
     ],
     routines: [
@@ -228,7 +228,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
     workouts: [
       {
         id: "wk-1",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         title: "Morning yoga",
         minutes: 30,
         time: "08:00",
@@ -236,7 +236,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
       },
       {
         id: "wk-2",
-        date: `${CURRENT_YEAR}-01-03`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, -1),
         title: "Evening walk",
         minutes: 40,
         time: "18:00",
@@ -244,7 +244,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
       },
       {
         id: "wk-3",
-        date: `${CURRENT_YEAR}-01-02`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, -2),
         title: "Strength training",
         minutes: 45,
         time: "17:30",
@@ -252,7 +252,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
       },
       {
         id: "wk-4",
-        date: `${CURRENT_YEAR - 1}-12-30`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, -5),
         title: "Easy run",
         minutes: 30,
         time: "07:30",
@@ -260,7 +260,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
       },
       {
         id: "wk-5",
-        date: "2026-12-27",
+        date: shiftDateKey(DEFAULT_DATE_ISO, -8),
         title: "Pilates flow",
         minutes: 35,
         time: "09:00",
@@ -272,19 +272,19 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
         id: "note-1",
         title: "Ideas for the week",
         body: "Keep mornings slow and screen-free for the first 30 minutes.\n\nFinish one focused sprint before noon every day.",
-        updatedAt: `${CURRENT_YEAR}-01-04T09:15:00.000Z`,
+        updatedAt: `${DEFAULT_DATE_ISO}T09:15:00.000Z`,
       },
       {
         id: "note-2",
         title: "Reading notes — Atomic Habits",
         body: "1. Make habits obvious, attractive, easy, and satisfying.\n2. Never miss twice in a row.\n3. Track small wins daily.",
-        updatedAt: `${CURRENT_YEAR}-01-03T18:40:00.000Z`,
+        updatedAt: `${shiftDateKey(DEFAULT_DATE_ISO, -1)}T18:40:00.000Z`,
       },
       {
         id: "note-3",
         title: `${CURRENT_YEAR} Calm System`,
         body: "Everything saved offline on this device first — sync when needed.\nFocus on 3 priorities per day instead of long endless lists.",
-        updatedAt: `${CURRENT_YEAR}-01-02T14:20:00.000Z`,
+        updatedAt: `${shiftDateKey(DEFAULT_DATE_ISO, -2)}T14:20:00.000Z`,
       },
     ],
     bills: [
@@ -315,7 +315,7 @@ export function createExtendedSampleModules(): ExtendedSampleModules {
         id: "asst-welcome",
         role: "assistant",
         text: "Hi! Tell me what to add, log expenses or water, check your progress, or plan your day. Everything runs locally on your device.",
-        timestamp: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
+        timestamp: `${DEFAULT_DATE_ISO}T08:00:00.000Z`,
       },
     ],
   };
@@ -393,7 +393,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-1",
         title: "Plan the week",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         time: "09:00",
         completed: true,
         projectId: "proj-1",
@@ -404,7 +404,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-2",
         title: "Reading break",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         time: "12:00",
         completed: true,
         category: "self",
@@ -414,7 +414,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-3",
         title: "Evening walk",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         time: "18:00",
         completed: false,
         category: "fitness",
@@ -424,7 +424,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-4",
         title: "Evening walk",
-        date: `${CURRENT_YEAR}-01-06`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, 2),
         time: "18:00",
         completed: false,
         category: "fitness",
@@ -433,7 +433,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "task-5",
         title: "Review goals",
-        date: `${CURRENT_YEAR}-01-08`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, 4),
         time: "10:00",
         completed: false,
         projectId: "proj-1",
@@ -523,14 +523,14 @@ export function createSampleData(): PlannerDataPayload {
     ],
     wellnessDays: [
       {
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         waterGlasses: 4,
         sleepHours: 7.5,
         mood: 4,
         energyPercent: 75,
       },
       {
-        date: `${CURRENT_YEAR}-01-03`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, -1),
         waterGlasses: 6,
         sleepHours: 8.0,
         mood: 5,
@@ -539,24 +539,24 @@ export function createSampleData(): PlannerDataPayload {
     ],
     journalEntries: [
       {
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         mindText:
           `A fresh start for ${CURRENT_YEAR}. I want to make more time for the things that matter most.`,
         gratitudeItems:
           "A peaceful morning\nMy family and friends\nThe chance to learn something new",
-        updatedAt: `${CURRENT_YEAR}-01-04T09:15:00.000Z`,
+        updatedAt: `${DEFAULT_DATE_ISO}T09:15:00.000Z`,
       },
       {
-        date: `${CURRENT_YEAR}-01-03`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, -1),
         mindText: "A good evening walk.",
         gratitudeItems: "Clear winter sky\nWarm tea\nQuiet reading time",
-        updatedAt: `${CURRENT_YEAR}-01-03T20:00:00.000Z`,
+        updatedAt: `${shiftDateKey(DEFAULT_DATE_ISO, -1)}T20:00:00.000Z`,
       },
       {
-        date: `${CURRENT_YEAR}-01-02`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, -2),
         mindText: "Taking small steps toward my goals.",
         gratitudeItems: "Restful sleep\nSupportive peers\nFresh notebook",
-        updatedAt: `${CURRENT_YEAR}-01-02T19:30:00.000Z`,
+        updatedAt: `${shiftDateKey(DEFAULT_DATE_ISO, -2)}T19:30:00.000Z`,
       },
     ],
     books: [
@@ -566,7 +566,7 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#285943",
         heightPx: 192,
         progressPercent: 40,
-        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
+        updatedAt: `${DEFAULT_DATE_ISO}T08:00:00.000Z`,
       },
       {
         id: "book-2",
@@ -574,7 +574,7 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#8f4a56",
         heightPx: 212,
         progressPercent: 30,
-        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
+        updatedAt: `${DEFAULT_DATE_ISO}T08:00:00.000Z`,
       },
       {
         id: "book-3",
@@ -582,7 +582,7 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#32589e",
         heightPx: 198,
         progressPercent: 15,
-        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
+        updatedAt: `${DEFAULT_DATE_ISO}T08:00:00.000Z`,
       },
       {
         id: "book-4",
@@ -590,14 +590,14 @@ export function createSampleData(): PlannerDataPayload {
         spineColor: "#634c8c",
         heightPx: 222,
         progressPercent: 0,
-        updatedAt: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
+        updatedAt: `${DEFAULT_DATE_ISO}T08:00:00.000Z`,
       },
     ],
     transactions: [
       {
         id: "tx-1",
         title: "Monthly salary",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         type: "income",
         category: "Salary",
         amount: 35000,
@@ -605,7 +605,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-2",
         title: "Groceries",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         type: "expense",
         category: "Food",
         amount: 1200,
@@ -613,7 +613,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-3",
         title: "Commute",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         type: "expense",
         category: "Travel",
         amount: 450,
@@ -621,7 +621,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-4",
         title: "Phone and utilities",
-        date: `${CURRENT_YEAR}-01-03`,
+        date: shiftDateKey(DEFAULT_DATE_ISO, -1),
         type: "expense",
         category: "Bills",
         amount: 2800,
@@ -629,7 +629,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-5",
         title: "Lunch",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         type: "expense",
         category: "Food",
         amount: 250,
@@ -637,7 +637,7 @@ export function createSampleData(): PlannerDataPayload {
       {
         id: "tx-6",
         title: "Savings transfer",
-        date: `${CURRENT_YEAR}-01-04`,
+        date: DEFAULT_DATE_ISO,
         type: "savings",
         category: "Savings",
         amount: 5000,
@@ -710,7 +710,7 @@ export function createEmptyData(
         id: "asst-welcome",
         role: "assistant",
         text: "Fresh slate ready! Try typing: add task review notes at 5pm",
-        timestamp: `${CURRENT_YEAR}-01-04T08:00:00.000Z`,
+        timestamp: `${DEFAULT_DATE_ISO}T08:00:00.000Z`,
       },
     ],
     settings: existingSettings ?? {

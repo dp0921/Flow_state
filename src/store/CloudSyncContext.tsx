@@ -19,6 +19,12 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import {
+  CalendarFeedRecord,
+  fetchCalendarFeedSettings,
+  generateCalendarFeedToken,
+  upsertCalendarFeed,
+} from "@/lib/supabase/calendarFeed";
+import {
   CloudBackupRecord,
   DEFAULT_SUMMARY_PREFERENCES,
   fetchCloudBackup,
@@ -55,6 +61,14 @@ interface CloudSyncContextValue {
   ) => Promise<{ ok: boolean; error?: string }>;
   disableE2eePassphrase: () => void;
   mergeCloudAndLocal: () => Promise<boolean>;
+  calendarFeed: CalendarFeedRecord | null;
+  calendarModalOpen: boolean;
+  setCalendarModalOpen: (open: boolean) => void;
+  toggleAppleCalendarFeed: (
+    enabled: boolean
+  ) => Promise<{ ok: boolean; error?: string }>;
+  regenerateAppleCalendarToken: () => Promise<{ ok: boolean; error?: string }>;
+  syncAppleCalendarFeedNow: () => Promise<{ ok: boolean; error?: string }>;
   summaryPrefs: SummaryPreferences;
   cloudModalOpen: boolean;
   setCloudModalOpen: (open: boolean) => void;
@@ -124,6 +138,8 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     DEFAULT_SUMMARY_PREFERENCES
   );
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [calendarFeed, setCalendarFeed] = useState<CalendarFeedRecord | null>(null);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [sampleOnboardingOpen, setSampleOnboardingOpen] = useState(false);
   const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<
@@ -176,10 +192,15 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
       setSyncStatus("syncing");
       setSyncError(null);
 
-      const [backupRes, prefsRes] = await Promise.all([
+      const [backupRes, prefsRes, feedRes] = await Promise.all([
         fetchCloudBackup(supabase, userId),
         fetchSummaryPreferences(supabase, userId),
+        fetchCalendarFeedSettings(supabase, userId),
       ]);
+
+      if (feedRes.data) {
+        setCalendarFeed(feedRes.data);
+      }
 
       if (prefsRes.data) {
         setSummaryPrefs(prefsRes.data);
@@ -290,6 +311,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setPendingConflict(null);
         setLastSyncedAt(null);
+        setCalendarFeed(null);
         setSyncError(null);
         setSyncStatus("offline");
       }
@@ -323,8 +345,19 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     setPendingConflict(null);
     setLastSyncedAt(res.updatedAt);
     setSyncStatus("synced");
+
+    if (calendarFeed?.enabled) {
+      const feedRes = await upsertCalendarFeed(supabase, user.id, localPayload, {
+        enabled: true,
+        feedToken: calendarFeed.feedToken,
+      });
+      if (feedRes.data) {
+        setCalendarFeed(feedRes.data);
+      }
+    }
+
     return true;
-  }, [isDemoMode, user]);
+  }, [calendarFeed, isDemoMode, user]);
 
   const pullCloudToLocal = useCallback(async (): Promise<boolean> => {
     if (!user || isDemoMode) return false;
@@ -553,9 +586,82 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setPendingConflict(null);
     setLastSyncedAt(null);
+    setCalendarFeed(null);
     setSyncError(null);
     setSyncStatus("offline");
   };
+
+  const toggleAppleCalendarFeed = useCallback(
+    async (enabled: boolean): Promise<{ ok: boolean; error?: string }> => {
+      if (!user || isDemoMode) {
+        return {
+          ok: false,
+          error: "Sign in to Cloud Sync first to host an auto-sync webcal feed.",
+        };
+      }
+      const supabase = createClient();
+      if (!supabase) {
+        return { ok: false, error: "Supabase environment variables are missing." };
+      }
+      const localPayload = extractPayload(usePlannerStore.getState());
+      const res = await upsertCalendarFeed(supabase, user.id, localPayload, {
+        enabled,
+        feedToken: calendarFeed?.feedToken,
+      });
+      if (res.error || !res.data) {
+        return { ok: false, error: res.error ?? "Failed to update calendar feed." };
+      }
+      setCalendarFeed(res.data);
+      return { ok: true };
+    },
+    [calendarFeed?.feedToken, isDemoMode, user]
+  );
+
+  const regenerateAppleCalendarToken = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    if (!user || isDemoMode) {
+      return { ok: false, error: "Sign in required." };
+    }
+    const supabase = createClient();
+    if (!supabase) {
+      return { ok: false, error: "Supabase environment variables are missing." };
+    }
+    const localPayload = extractPayload(usePlannerStore.getState());
+    const res = await upsertCalendarFeed(supabase, user.id, localPayload, {
+      enabled: calendarFeed?.enabled ?? true,
+      feedToken: generateCalendarFeedToken(),
+    });
+    if (res.error || !res.data) {
+      return { ok: false, error: res.error ?? "Failed to regenerate link." };
+    }
+    setCalendarFeed(res.data);
+    return { ok: true };
+  }, [calendarFeed?.enabled, isDemoMode, user]);
+
+  const syncAppleCalendarFeedNow = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    if (!user || isDemoMode) {
+      return { ok: false, error: "Sign in required." };
+    }
+    const supabase = createClient();
+    if (!supabase) {
+      return { ok: false, error: "Supabase environment variables are missing." };
+    }
+    const localPayload = extractPayload(usePlannerStore.getState());
+    const res = await upsertCalendarFeed(supabase, user.id, localPayload, {
+      enabled: true,
+      feedToken: calendarFeed?.feedToken,
+    });
+    if (res.error || !res.data) {
+      return { ok: false, error: res.error ?? "Failed to sync feed." };
+    }
+    setCalendarFeed(res.data);
+    return { ok: true };
+  }, [calendarFeed?.feedToken, isDemoMode, user]);
 
   const updateSummaryPrefs = async (patch: Partial<SummaryPreferences>) => {
     const next: SummaryPreferences = {
@@ -599,6 +705,12 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         unlockCloudWithPassphrase,
         disableE2eePassphrase,
         mergeCloudAndLocal,
+        calendarFeed,
+        calendarModalOpen,
+        setCalendarModalOpen,
+        toggleAppleCalendarFeed,
+        regenerateAppleCalendarToken,
+        syncAppleCalendarFeedNow,
         summaryPrefs,
         cloudModalOpen,
         setCloudModalOpen,

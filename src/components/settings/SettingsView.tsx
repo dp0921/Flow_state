@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Calendar,
   Check,
   Cloud,
   Download,
@@ -52,8 +53,10 @@ export function SettingsView() {
     lastSyncedAt,
     pendingConflict,
     summaryPrefs,
+    calendarFeed,
     setCloudModalOpen,
     setSummaryModalOpen,
+    setCalendarModalOpen,
   } = useCloudSync();
   const { canInstall, promptInstall } = usePwaInstall();
   const createSnapshotNow = usePlannerStore((s) => s.createSnapshotNow);
@@ -167,6 +170,17 @@ export function SettingsView() {
               {savedNotice}
             </span>
           )}
+
+          <button
+            type="button"
+            onClick={() => setCalendarModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10"
+          >
+            <Calendar className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
+            <span>
+              {calendarFeed?.enabled ? "Mac Calendar · Syncing" : "Connect Mac Calendar"}
+            </span>
+          </button>
 
           <button
             type="button"

@@ -1,6 +1,6 @@
 export const APP_NAME = "flow_state";
-export const CURRENT_YEAR = 2026;
-export const DEFAULT_DATE_ISO = `${CURRENT_YEAR}-01-04`;
+export const CURRENT_YEAR = 2027;
+export const DEFAULT_DATE_ISO = `${CURRENT_YEAR}-01-01`;
 
 export function getAppBadge(year: number = CURRENT_YEAR): string {
   return `PRO · ${year}`;

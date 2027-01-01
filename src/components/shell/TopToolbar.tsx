@@ -17,7 +17,7 @@ import {
   NavRouteId,
   ThemeId,
 } from "@/config/app";
-import { shiftDateKey } from "@/lib/date";
+import { shiftDateKey, toLocalDateKey } from "@/lib/date";
 import { formatLocalizedToolbarDate, getDictionary } from "@/lib/i18n";
 import { useActiveYear } from "@/store/ActiveYearContext";
 
@@ -121,6 +121,19 @@ export function TopToolbar({
             </option>
           ))}
         </select>
+
+        <button
+          type="button"
+          onClick={() => {
+            const now = new Date();
+            setActiveYear(now.getFullYear());
+            onDateChange(toLocalDateKey(now));
+          }}
+          title="Jump to today's local date"
+          className="hidden sm:inline-flex items-center rounded-xl border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+        >
+          Today
+        </button>
       </div>
 
       {/* Center: Command-K Quick Search Bar (Stitch redesign) */}
