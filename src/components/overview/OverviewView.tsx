@@ -402,10 +402,10 @@ export function OverviewView({
                   return (
                     <div
                       key={habit.id}
-                      className={`group flex flex-col justify-between rounded-xl border p-3 transition-all hover:-translate-y-0.5 ${
+                      className={`group flex flex-col justify-between rounded-2xl border p-3.5 transition-all hover:-translate-y-0.5 ${
                         done
-                          ? "border-[var(--status-success)]/45 shadow-sm"
-                          : "border-white/10 hover:border-[var(--accent-soft)]/35"
+                          ? "border-[var(--status-success)]/55 shadow-sm"
+                          : "border-[var(--habit-tile-border)] hover:border-[var(--accent-soft)]/45"
                       }`}
                       style={{ backgroundColor: `var(${habit.colorToken})` }}
                     >
@@ -421,15 +421,18 @@ export function OverviewView({
                         className="flex w-full flex-col text-left"
                       >
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-semibold text-white/90 tabular-nums">
-                            <Flame className="h-2.5 w-2.5 text-amber-300" />
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--habit-tile-muted)]"
+                            style={{ backgroundColor: "var(--habit-tile-badge-bg)" }}
+                          >
+                            <Flame className="h-2.5 w-2.5 text-amber-500" />
                             {streak}d
                           </span>
                           <span
                             className={`flex h-4.5 w-4.5 items-center justify-center rounded-full border ${
                               done
                                 ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
-                                : "border-white/35 bg-black/20"
+                                : "border-[var(--border-strong)] bg-white/10"
                             }`}
                           >
                             {done ? <Check className="h-2.5 w-2.5" /> : null}
@@ -443,17 +446,17 @@ export function OverviewView({
                             bloomed
                           />
                           <div>
-                            <p className="text-xs font-semibold text-white">
+                            <p className="text-xs font-semibold text-[var(--habit-tile-text)]">
                               {habit.title}
                             </p>
-                            <p className="text-[11px] text-white/75">
+                            <p className="text-[11px] text-[var(--habit-tile-muted)]">
                               {habit.targetLabel}
                             </p>
                           </div>
                         </div>
                       </button>
 
-                      <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-1.5 text-[10.5px] opacity-85 transition-opacity group-hover:opacity-100">
+                      <div className="mt-2.5 flex items-center justify-between border-t border-[var(--habit-tile-border)] pt-1.5 text-[10.5px] opacity-85 transition-opacity group-hover:opacity-100">
                         <button
                           type="button"
                           onClick={() =>
@@ -462,14 +465,14 @@ export function OverviewView({
                               planner.selectedDate
                             )
                           }
-                          className="font-semibold text-white hover:underline"
+                          className="font-semibold text-[var(--habit-tile-text)] hover:underline"
                         >
                           {done ? dict.overview.undo : dict.overview.markDone}
                         </button>
                         <button
                           type="button"
                           onClick={() => onNavigate("habits")}
-                          className="text-white/75 hover:text-white"
+                          className="text-[var(--habit-tile-muted)] hover:text-[var(--habit-tile-text)]"
                         >
                           {dict.overview.details}
                         </button>
@@ -539,7 +542,7 @@ export function OverviewView({
                           className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                             t.completed
                               ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
-                              : "border-white/30"
+                              : "border-[var(--border-strong)]"
                           }`}
                         >
                           {t.completed ? <Check className="h-2.5 w-2.5" /> : null}
@@ -686,9 +689,9 @@ export function OverviewView({
                       type="button"
                       onClick={() => planner.setMood(planner.selectedDate, m.value)}
                       aria-pressed={selected}
-                      className={`min-w-0 flex items-center justify-center rounded-xl border px-1.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                      className={`min-w-0 flex items-center justify-center rounded-full border px-1.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                         selected
-                          ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/25 text-[var(--text-primary)]"
+                          ? "border-amber-500/50 bg-[var(--accent-primary)] font-semibold text-[var(--accent-on-primary)] shadow-xs"
                           : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:bg-white/5"
                       }`}
                     >

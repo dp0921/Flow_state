@@ -46,7 +46,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: "#F8FAFC",
 };
 
 export default function RootLayout({
@@ -57,10 +57,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="midnight"
+      data-theme="paper"
       className={`${instrumentSerif.variable} ${plusJakartaSans.variable} ${notoSansDevanagari.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col selection:bg-[var(--accent-primary)] selection:text-white">
+      <body className="min-h-full flex flex-col selection:bg-[var(--accent-primary)] selection:text-[var(--accent-on-primary)]">
         <PwaRegistrar />
         <ActiveYearProvider>{children}</ActiveYearProvider>
       </body>

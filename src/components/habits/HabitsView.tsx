@@ -13,11 +13,11 @@ import { HabitFlowerIcon } from "@/components/habits/HabitFlowerIcon";
 import { HabitModal } from "@/components/habits/HabitModal";
 
 function getHeatmapTierStyle(pct: number): string {
-  if (pct <= 0) return "bg-white/[0.06] border-white/5";
-  if (pct <= 33) return "bg-emerald-900/80 border-emerald-700/40";
-  if (pct <= 66) return "bg-emerald-700/85 border-emerald-500/40";
-  if (pct <= 99) return "bg-emerald-500/85 border-emerald-400/50";
-  return "bg-[#10b981] border-emerald-300/60";
+  if (pct <= 0) return "bg-[var(--bg-input)] border-[var(--border-subtle)]";
+  if (pct <= 33) return "bg-emerald-500/25 border-emerald-500/35";
+  if (pct <= 66) return "bg-emerald-500/55 border-emerald-500/60";
+  if (pct <= 99) return "bg-emerald-500/80 border-emerald-500";
+  return "bg-[#10b981] border-emerald-400";
 }
 
 export function HabitsView() {
@@ -72,7 +72,7 @@ export function HabitsView() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left Column: My garden + Consistency 84-day heatmap */}
         <div className="space-y-4 lg:col-span-7">
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+          <section className="obsidian-glass rounded-2xl p-4 md:p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-heading text-2xl text-[var(--text-primary)]">
                 My garden
@@ -118,10 +118,14 @@ export function HabitsView() {
                         backgroundColor: `var(${habit.colorToken})`,
                         transformPerspective: 650,
                         boxShadow: done
-                          ? "0 12px 24px -10px rgba(16,185,129,0.45), inset 0 1px 0 rgba(255,255,255,0.28)"
-                          : "0 8px 18px -10px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.16)",
+                          ? "0 10px 22px -10px rgba(16,185,129,0.35)"
+                          : "0 4px 12px -8px rgba(15,23,42,0.16)",
                       }}
-                      className="flex flex-col justify-between rounded-xl border border-white/15 border-t-white/25 p-3.5 text-left"
+                      className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left ${
+                        done
+                          ? "border-[var(--status-success)]/55"
+                          : "border-[var(--habit-tile-border)]"
+                      }`}
                     >
                       <div className="flex items-start justify-between">
                         <motion.span
@@ -141,18 +145,18 @@ export function HabitsView() {
                         <span
                           className={`flex h-4.5 w-4.5 items-center justify-center rounded-full border ${
                             done
-                              ? "border-[var(--status-success)] bg-[var(--status-success)] text-white shadow-[0_0_10px_rgba(16,185,129,0.6)]"
-                              : "border-white/35 bg-transparent"
+                              ? "border-[var(--status-success)] bg-[var(--status-success)] text-white shadow-[0_0_10px_rgba(16,185,129,0.45)]"
+                              : "border-[var(--border-strong)] bg-white/10"
                           }`}
                         >
                           {done ? <Check className="h-2.5 w-2.5" /> : null}
                         </span>
                       </div>
                       <div className="mt-5">
-                        <p className="text-xs font-semibold text-white">
+                        <p className="text-xs font-semibold text-[var(--habit-tile-text)]">
                           {habit.title}
                         </p>
-                        <p className="text-[11px] text-white/75">
+                        <p className="text-[11px] text-[var(--habit-tile-muted)]">
                           {habit.targetLabel}
                         </p>
                       </div>

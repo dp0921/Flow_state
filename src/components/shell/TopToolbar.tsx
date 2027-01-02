@@ -64,7 +64,7 @@ export function TopToolbar({
     LANGUAGES.find((l) => l.id === language) ?? LANGUAGES[0];
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/85 px-4 py-3 backdrop-blur-md md:px-6">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 py-3 backdrop-blur-xl md:px-6">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -181,16 +181,22 @@ export function TopToolbar({
             onClick={onToggleLightDark}
             title={
               theme === "paper"
-                ? "Switch to Warm Dark theme"
-                : "Switch to Paper Light theme"
+                ? "Switch to Midnight Glass theme"
+                : "Switch to Daylight Mineral theme"
             }
-            aria-label="Toggle light or dark theme"
-            className="inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/5 p-2 text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
+            aria-label="Toggle Daylight or Midnight theme"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
           >
             {theme === "paper" ? (
-              <Moon className="h-3.5 w-3.5" />
+              <>
+                <Sun className="h-3.5 w-3.5 text-amber-500" />
+                <span className="hidden sm:inline">Daylight</span>
+              </>
             ) : (
-              <Sun className="h-3.5 w-3.5" />
+              <>
+                <Moon className="h-3.5 w-3.5 text-blue-400" />
+                <span className="hidden sm:inline">Night</span>
+              </>
             )}
           </button>
         )}
@@ -198,7 +204,7 @@ export function TopToolbar({
         <button
           type="button"
           onClick={onOpenNewTask}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)]"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent-primary)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--accent-on-primary)] shadow-xs transition-all hover:bg-[var(--accent-primary-hover)]"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>{dict.newTask}</span>

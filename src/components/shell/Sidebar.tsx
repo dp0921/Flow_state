@@ -82,7 +82,7 @@ export function Sidebar({
   };
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between bg-[var(--bg-sidebar)] px-3 py-4 text-[var(--text-secondary)]">
+    <div className="flex h-full flex-col justify-between bg-[var(--bg-sidebar)] px-3.5 py-4 text-[var(--text-secondary)] backdrop-blur-xl">
       <div>
         <div className="mb-5 flex items-center justify-between px-2">
           <BrandLogo size="sm" />
@@ -114,7 +114,7 @@ export function Sidebar({
                           type="button"
                           onClick={() => handleSelect(item.id)}
                           aria-current={isActive ? "page" : undefined}
-                          className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                          className={`group relative flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] font-medium transition-all duration-200 hover:translate-x-0.5 ${
                             isActive
                               ? "text-[var(--text-primary)]"
                               : "text-[var(--text-secondary)] hover:bg-white/5 hover:text-[var(--text-primary)]"
@@ -125,13 +125,13 @@ export function Sidebar({
                               layoutId="sidebar-active-capsule"
                               transition={SPATIAL_SPRING}
                               aria-hidden="true"
-                              className="absolute inset-0 rounded-xl border border-amber-300/25 bg-gradient-to-br from-amber-400/20 via-[var(--accent-primary)]/20 to-white/[0.06] shadow-[0_6px_18px_-6px_rgba(217,142,74,0.45),inset_0_1px_0_rgba(255,255,255,0.28)]"
+                              className="absolute inset-0 rounded-full border border-amber-500/45 bg-amber-400/15 shadow-xs"
                             />
                           )}
                           <Icon
                             className={`relative z-10 h-4 w-4 shrink-0 transition-colors ${
                               isActive
-                                ? "text-[var(--accent-soft)] drop-shadow-[0_0_8px_rgba(217,142,74,0.45)]"
+                                ? "text-[var(--accent-soft)]"
                                 : "text-[var(--text-muted)] group-hover:text-[var(--text-secondary)]"
                             }`}
                           />
@@ -147,32 +147,35 @@ export function Sidebar({
         </nav>
       </div>
 
-      <div className="mt-4 border-t border-[var(--border-subtle)] pt-3 px-2">
+      <div className="mt-4 border-t border-[var(--border-subtle)] pt-3 px-1">
         <button
           type="button"
           onClick={() => {
             onOpenCloudSync?.();
             onCloseMobile();
           }}
-          className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-[11.5px] text-[var(--text-muted)] transition-colors hover:bg-white/5 hover:text-[var(--text-primary)]"
+          className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-left text-[11.5px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           title={
             cloudUserEmail
               ? `Cloud synced as ${cloudUserEmail}`
               : "Offline planner — Click to sign in for cloud sync"
           }
         >
-          <span
-            className="h-2 w-2 shrink-0 rounded-full bg-[var(--status-success)]"
-            aria-hidden="true"
-          />
-          {cloudUserEmail ? (
-            <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--accent-soft)]" aria-hidden="true" />
-          ) : (
-            <WifiOff className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
-          )}
-          <span className="truncate">
-            {cloudUserEmail ? dict.cloudSynced : dict.offlinePlanner}
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full bg-[var(--status-success)] animate-pulse"
+              aria-hidden="true"
+            />
+            {cloudUserEmail ? (
+              <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--accent-soft)]" aria-hidden="true" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
+            )}
+            <span className="truncate">
+              {cloudUserEmail ? dict.cloudSynced : dict.offlinePlanner}
+            </span>
           </span>
+          <span className="font-mono text-[10px] text-[var(--text-muted)]">v2.4</span>
         </button>
       </div>
     </div>

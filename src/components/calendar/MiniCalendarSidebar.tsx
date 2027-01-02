@@ -92,11 +92,11 @@ export function MiniCalendarSidebar({
       aria-label="Calendar mini navigator and filters"
       className="obsidian-glass flex w-full shrink-0 flex-col gap-5 rounded-2xl p-4 lg:w-[232px]"
     >
-      {/* Google Calendar-style "+ Create" button */}
+      {/* Stitch / Google Calendar-style "+ Create" pill */}
       <button
         type="button"
         onClick={onCreateEvent}
-        className="inline-flex w-fit items-center gap-2 rounded-2xl border border-white/18 bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-primary-hover)] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_8px_22px_-6px_rgba(67,98,195,0.6),inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-110"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-primary)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-on-primary)] shadow-sm transition-colors hover:bg-[var(--accent-primary-hover)]"
       >
         <Plus className="h-4 w-4" />
         <span>Create</span>
@@ -155,9 +155,9 @@ export function MiniCalendarSidebar({
                 onClick={() => onSelectDate(key)}
                 className={`relative flex h-7 w-7 mx-auto flex-col items-center justify-center rounded-full text-[11px] tabular-nums transition-colors ${
                   isSelected
-                    ? "bg-[var(--accent-primary)] font-semibold text-white shadow-[0_0_12px_rgba(67,98,195,0.5)]"
+                    ? "bg-[var(--accent-primary)] font-semibold text-[var(--accent-on-primary)] shadow-xs"
                     : isToday
-                    ? "border border-[var(--accent-soft)]/70 font-semibold text-[var(--accent-soft)]"
+                    ? "border border-[var(--cobalt-primary)]/70 font-semibold text-[var(--cobalt-primary)]"
                     : inMonth
                     ? "text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]"
                     : "text-[var(--text-muted)]/40 hover:bg-white/5"

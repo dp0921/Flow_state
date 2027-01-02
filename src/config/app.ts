@@ -83,7 +83,7 @@ export const THEMES: { id: ThemeId; label: string; dotColor: string }[] = [
   { id: "forest", label: "Forest", dotColor: "#10b981" },
   { id: "lavender", label: "Lavender", dotColor: "#a78bfa" },
   { id: "rose", label: "Rose", dotColor: "#f472b6" },
-  { id: "paper", label: "Paper Light", dotColor: "#D98E4A" },
+  { id: "paper", label: "Daylight", dotColor: "#F5C431" },
   { id: "charcoal", label: "Warm Dark", dotColor: "#2F2A25" },
 ];
 

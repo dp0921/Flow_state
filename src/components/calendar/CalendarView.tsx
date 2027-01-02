@@ -274,8 +274,8 @@ export function CalendarView() {
 
   return (
     <div className="mx-auto max-w-[1320px] space-y-4 p-4 md:p-6">
-      {/* Google Calendar-style Top Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Stitch / Google Calendar-style Top Navigation Bar */}
+      <div className="obsidian-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -291,7 +291,7 @@ export function CalendarView() {
             <button
               type="button"
               onClick={() => openCreateModal(planner.selectedDate)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a73e8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1557b0]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-on-primary)] shadow-xs hover:bg-[var(--accent-primary-hover)]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Create</span>
@@ -380,7 +380,7 @@ export function CalendarView() {
           )}
 
           <div
-            className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"
+            className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] p-1"
             role="group"
             aria-label="Calendar view mode"
           >
@@ -397,9 +397,9 @@ export function CalendarView() {
                 type="button"
                 onClick={() => setMode(opt.id)}
                 aria-pressed={mode === opt.id}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                   mode === opt.id
-                    ? "bg-[var(--accent-primary)] text-white"
+                    ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)] shadow-xs"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >

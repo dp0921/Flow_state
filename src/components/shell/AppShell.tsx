@@ -186,7 +186,7 @@ export function AppShell() {
 
   const handleToggleLightDark = () => {
     const nextTheme =
-      planner.settings.theme === "paper" ? "charcoal" : "paper";
+      planner.settings.theme === "paper" ? "midnight" : "paper";
     planner.updateSettings({ theme: nextTheme });
   };
 
@@ -247,7 +247,7 @@ export function AppShell() {
               aria-hidden="true"
               className="circadian-backdrop pointer-events-none fixed inset-0 z-0"
             />
-            <div className="relative z-10 mx-auto flex min-h-screen max-w-[1400px] overflow-hidden border-[var(--border-subtle)] bg-[var(--bg-app)]/92 shadow-[0_32px_90px_-24px_rgba(2,6,23,0.75)] backdrop-blur-xl md:min-h-[calc(100vh-3rem)] md:rounded-2xl md:border">
+            <div className="relative z-10 mx-auto flex min-h-screen max-w-[1440px] overflow-hidden border-[var(--border-subtle)] bg-[var(--bg-app)]/92 shadow-[0_24px_70px_-20px_rgba(15,23,42,0.22)] backdrop-blur-xl md:min-h-[calc(100vh-3rem)] md:rounded-2xl md:border">
           <Sidebar
             activeRoute={activeRoute}
             onSelectRoute={setActiveRoute}
@@ -283,7 +283,7 @@ export function AppShell() {
             />
 
             {isDemoMode && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-amber-400/10 px-4 py-2 text-xs text-amber-200 md:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-amber-400/12 px-4 py-2 text-xs text-[var(--text-primary)] md:px-6">
                 <span>
                   Demo mode active (in-memory only — your saved IndexedDB data is
                   untouched).
@@ -291,7 +291,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={exitDemoMode}
-                  className="rounded-lg border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 font-semibold hover:bg-amber-400/25"
+                  className="rounded-lg border border-amber-500/40 bg-amber-400/20 px-2.5 py-1 font-semibold text-[var(--text-primary)] hover:bg-amber-400/30"
                 >
                   Exit demo
                 </button>

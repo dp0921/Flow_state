@@ -183,7 +183,9 @@ export function TimeGridView({
               >
                 <span
                   className={`text-[10px] font-semibold tracking-wider ${
-                    isToday || isSelected
+                    isToday
+                      ? "text-[var(--cobalt-primary)]"
+                      : isSelected
                       ? "text-[var(--accent-soft)]"
                       : "text-[var(--text-muted)]"
                   }`}
@@ -193,9 +195,9 @@ export function TimeGridView({
                 <span
                   className={`tabular-nums mt-1 flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
                     isToday
-                      ? "bg-[#1a73e8] text-white shadow-[0_0_12px_rgba(26,115,232,0.5)]"
+                      ? "bg-[#2563EB] text-white shadow-[0_0_12px_rgba(37,99,235,0.4)]"
                       : isSelected
-                      ? "bg-[var(--accent-primary)] text-white"
+                      ? "bg-[var(--accent-primary)] text-[var(--accent-on-primary)]"
                       : "text-[var(--text-primary)]"
                   }`}
                 >
@@ -255,7 +257,7 @@ export function TimeGridView({
       {/* Scrollable 24-Hour Time Grid */}
       <div
         ref={scrollRef}
-        className="relative h-[540px] select-none overflow-y-auto overflow-x-auto bg-[var(--bg-input)]/45"
+        className="relative h-[540px] select-none overflow-y-auto overflow-x-auto bg-[var(--bg-card)]/45"
       >
         <div
           className={`relative grid min-w-[340px] ${
@@ -372,7 +374,7 @@ export function TimeGridView({
                     >
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute right-0 left-0 top-1/2 border-t border-dashed border-white/[0.04]"
+                        className="pointer-events-none absolute right-0 left-0 top-1/2 border-t border-dashed border-[var(--border-subtle)]/40"
                       />
                       <span
                         aria-hidden="true"
@@ -437,11 +439,12 @@ export function TimeGridView({
                         height: heightPx,
                         left: `calc(${leftPct}% + 3px)`,
                         width: `calc(${widthPct}% - 6px)`,
+                        borderColor: `${ev.colorHex}55`,
                         borderLeftColor: ev.colorHex,
-                        backgroundColor: `${ev.colorHex}2e`,
+                        backgroundColor: `${ev.colorHex}22`,
                         zIndex: 10 + idx,
                       }}
-                      className={`absolute flex flex-col justify-start overflow-hidden rounded-lg border border-white/15 border-l-[3.5px] px-2 py-1 text-left backdrop-blur-xs transition-all hover:brightness-125 hover:shadow-lg ${
+                      className={`absolute flex flex-col justify-start overflow-hidden rounded-2xl border border-l-[3.5px] px-2.5 py-1 text-left backdrop-blur-xs transition-all hover:shadow-md ${
                         ev.completed ? "opacity-55" : ""
                       }`}
                     >
