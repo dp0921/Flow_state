@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { SUPABASE_URL } from "@/lib/supabase/config";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { extractPayload } from "@/store/createPlannerSlice";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
@@ -26,6 +27,7 @@ export function GoogleCalendarModal() {
     setGoogleCalendarTarget,
     calendarModalOpen,
     setCalendarModalOpen,
+    googleProviderEnabled,
     signInWithGoogle,
     syncGoogleCalendarNow,
     disconnectGoogleCalendar,
@@ -37,6 +39,7 @@ export function GoogleCalendarModal() {
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showSetupGuide, setShowSetupGuide] = useState(false);
 
   useFocusTrap(containerRef, calendarModalOpen, () =>
     setCalendarModalOpen(false)
@@ -61,6 +64,7 @@ export function GoogleCalendarModal() {
     const res = await signInWithGoogle();
     setBusy(false);
     if (!res.ok) {
+      if (res.providerDisabled) setShowSetupGuide(true);
       setErrorMsg(res.error ?? "Could not start Google sign-in.");
     }
   };
@@ -266,6 +270,31 @@ export function GoogleCalendarModal() {
             >
               {errorMsg}
             </p>
+          )}
+          {(showSetupGuide || googleProviderEnabled === false) && (
+            <div className="space-y-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-[11px] text-amber-100">
+              <p className="font-semibold">
+                One-time Supabase Google OAuth setup required:
+              </p>
+              <ol className="list-inside list-decimal space-y-1 text-amber-100/90">
+                <li>
+                  In Google Cloud Console, enable <strong>Google Calendar API</strong> and create an OAuth Web Client with Authorized Redirect URI:{" "}
+                  <code className="break-all rounded bg-black/30 px-1 py-0.5 text-[10px]">
+                    {SUPABASE_URL ? `${SUPABASE_URL.replace(/\/$/, "")}/auth/v1/callback` : "https://<your-project>.supabase.co/auth/v1/callback"}
+                  </code>
+                </li>
+                <li>
+                  In Supabase Dashboard → <strong>Authentication → Providers → Google</strong>, toggle Enable ON and paste the Client ID &amp; Secret.
+                </li>
+                <li>
+                  Add{" "}
+                  <code className="break-all rounded bg-black/30 px-1 py-0.5 text-[10px]">
+                    https://flow-state-sigma-jade.vercel.app/auth/confirm
+                  </code>{" "}
+                  to Supabase Auth → URL Configuration → Redirect URLs.
+                </li>
+              </ol>
+            </div>
           )}
           {statusMsg && (
             <p

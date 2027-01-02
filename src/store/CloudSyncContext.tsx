@@ -16,7 +16,11 @@ import {
   getStoredE2eePassphrase,
   setStoredE2eePassphrase,
 } from "@/lib/sync/e2eeCrypto";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  isSupabaseConfigured,
+  SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE_URL,
+} from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import { buildGoogleCalendarEvents } from "@/lib/calendar/googleCalendarSync";
 import {
@@ -73,7 +77,12 @@ interface CloudSyncContextValue {
   setGoogleCalendarTarget: (target: "primary" | "flow_state") => void;
   calendarModalOpen: boolean;
   setCalendarModalOpen: (open: boolean) => void;
-  signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  googleProviderEnabled: boolean | null;
+  signInWithGoogle: () => Promise<{
+    ok: boolean;
+    providerDisabled?: boolean;
+    error?: string;
+  }>;
   syncGoogleCalendarNow: () => Promise<{
     ok: boolean;
     created?: number;
@@ -166,6 +175,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [googleCalendarConnected, setGoogleCalendarConnected] = useState(false);
+  const [googleProviderEnabled, setGoogleProviderEnabled] = useState<boolean | null>(null);
   const [googleCalendarAutoSync, setGoogleCalendarAutoSyncState] = useState(false);
   const [googleCalendarTarget, setGoogleCalendarTargetState] = useState<"primary" | "flow_state">("flow_state");
   const [lastGoogleSyncAt, setLastGoogleSyncAt] = useState<string | null>(null);
@@ -804,12 +814,40 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = useCallback(async (): Promise<{
     ok: boolean;
+    providerDisabled?: boolean;
     error?: string;
   }> => {
     const supabase = createClient();
-    if (!supabase) {
+    if (!supabase || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
       return { ok: false, error: "Supabase environment variables are missing." };
     }
+
+    // Preflight Supabase Auth settings so users don't get dumped onto a raw JSON 400 page
+    try {
+      const settingsRes = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+      });
+      if (settingsRes.ok) {
+        const settingsJson = (await settingsRes.json()) as {
+          external?: { google?: boolean };
+        };
+        const enabled = settingsJson.external?.google;
+        if (typeof enabled === "boolean") {
+          setGoogleProviderEnabled(enabled);
+        }
+        if (enabled === false) {
+          return {
+            ok: false,
+            providerDisabled: true,
+            error:
+              "Google OAuth provider is not enabled yet in your Supabase project. Enable it under Authentication → Providers → Google, then try again.",
+          };
+        }
+      }
+    } catch {
+      // Proceed to standard OAuth flow if preflight check is blocked
+    }
+
     const redirectTo = `${window.location.origin}/auth/confirm`;
     const scopes = "https://www.googleapis.com/auth/calendar.events";
 
@@ -1023,6 +1061,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         setGoogleCalendarTarget,
         calendarModalOpen,
         setCalendarModalOpen,
+        googleProviderEnabled,
         signInWithGoogle,
         syncGoogleCalendarNow,
         disconnectGoogleCalendar,
