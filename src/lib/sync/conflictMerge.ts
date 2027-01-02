@@ -56,7 +56,7 @@ export function mergePlannerPayloads(
       local.tasks,
       remote.tasks,
       (t) => t.id,
-      (a, b) => ({ ...b, ...a, completed: a.completed || b.completed })
+      pickByUpdatedAt
     ),
     goals: mergeByKeyLatest(local.goals, remote.goals, (g) => g.id, (a, b) =>
       a.progress >= b.progress ? a : b
@@ -99,7 +99,8 @@ export function mergePlannerPayloads(
     scheduleBlocks: mergeByKeyLatest(
       local.scheduleBlocks ?? [],
       remote.scheduleBlocks ?? [],
-      (s) => s.id
+      (s) => s.id,
+      pickByUpdatedAt
     ),
     groceries: mergeByKeyLatest(
       local.groceries ?? [],
@@ -156,6 +157,11 @@ export function mergePlannerPayloads(
       remote.assistantMessages ?? [],
       (m) => m.id
     ).slice(-50),
+    deletedGoogleEvents: mergeByKeyLatest(
+      local.deletedGoogleEvents ?? [],
+      remote.deletedGoogleEvents ?? [],
+      (d) => d.googleEventId || d.flowStateId || d.deletedAt
+    ).slice(-100),
     settings: local.settings,
   };
 }

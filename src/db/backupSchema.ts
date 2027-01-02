@@ -164,6 +164,8 @@ export function validateBackupJSON(
     notes: sanitizeOptionalObjectArray(parsed.notes) ?? [],
     bills: sanitizeOptionalObjectArray(parsed.bills) ?? [],
     assistantMessages: sanitizeOptionalObjectArray(parsed.assistantMessages) ?? [],
+    deletedGoogleEvents:
+      sanitizeOptionalObjectArray(parsed.deletedGoogleEvents) ?? [],
     settings: {
       name: s.name,
       dailyWaterGoal: s.dailyWaterGoal,

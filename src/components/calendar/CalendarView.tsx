@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addDays, addMonths, format, startOfWeek } from "date-fns";
 import {
   Calendar as CalendarIcon,
@@ -8,6 +8,7 @@ import {
   ChevronRight,
   PanelLeft,
   Plus,
+  RefreshCw,
   Search,
 } from "lucide-react";
 import { PlannerCategory } from "@/config/app";
@@ -61,8 +62,20 @@ function expandRepeatDates(startDate: string, repeat: RepeatFrequency): string[]
 export function CalendarView() {
   const planner = useActivePlanner();
   const { setActiveYear } = useActiveYear();
-  const { googleCalendarConnected, setCalendarModalOpen } = useCloudSync();
+  const {
+    googleCalendarConnected,
+    googleCalendarSyncing,
+    googleCalendarAutoSync,
+    setCalendarModalOpen,
+    syncGoogleCalendarNow,
+  } = useCloudSync();
   const { runWithUndo } = useUndoToast();
+
+  useEffect(() => {
+    if (googleCalendarConnected && googleCalendarAutoSync) {
+      void syncGoogleCalendarNow({ silent: true });
+    }
+  }, [googleCalendarAutoSync, googleCalendarConnected, syncGoogleCalendarNow]);
 
   const [mode, setMode] = useState<CalendarViewMode>("week");
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -341,11 +354,30 @@ export function CalendarView() {
           >
             <CalendarIcon className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
             <span>
-              {googleCalendarConnected
-                ? "Google Calendar · Connected"
+              {googleCalendarSyncing
+                ? "Syncing Google..."
+                : googleCalendarConnected
+                ? "Two-way Sync · Connected"
                 : "Connect Google Calendar"}
             </span>
           </button>
+
+          {googleCalendarConnected && (
+            <button
+              type="button"
+              disabled={googleCalendarSyncing}
+              onClick={() => void syncGoogleCalendarNow()}
+              title="Run async two-way Google Calendar sync now"
+              aria-label="Sync Google Calendar both ways now"
+              className="rounded-xl border border-[var(--border-strong)] bg-white/5 p-1.5 text-[var(--text-primary)] hover:bg-white/10 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  googleCalendarSyncing ? "animate-spin text-[var(--accent-soft)]" : ""
+                }`}
+              />
+            </button>
+          )}
 
           <div
             className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1"

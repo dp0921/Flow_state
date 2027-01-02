@@ -20,11 +20,15 @@ export function GoogleCalendarModal() {
   const {
     user,
     googleCalendarConnected,
+    googleCalendarSyncing,
     googleCalendarAutoSync,
     googleCalendarTarget,
+    googleCalendarDirection,
     lastGoogleSyncAt,
+    lastGoogleSyncStats,
     setGoogleCalendarAutoSync,
     setGoogleCalendarTarget,
+    setGoogleCalendarDirection,
     calendarModalOpen,
     setCalendarModalOpen,
     googleProviderEnabled,
@@ -79,7 +83,13 @@ export function GoogleCalendarModal() {
       setErrorMsg(res.error ?? "Google Calendar sync failed.");
     } else {
       setStatusMsg(
-        `Synced to Google Calendar ✓ (${res.created ?? 0} created, ${res.updated ?? 0} updated)`
+        `Two-way sync complete ✓ (${res.created ?? 0} created, ${
+          res.updated ?? 0
+        } updated on Google · ${res.pulled ?? 0} pulled, ${
+          res.deletedLocal ?? 0
+        } removed locally${
+          res.deletedRemote ? ` · ${res.deletedRemote} deleted on Google` : ""
+        })`
       );
     }
   };
@@ -113,7 +123,7 @@ export function GoogleCalendarModal() {
                 Google Calendar Sync
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Syncs automatically with your signed-in flow_state Google account
+                Async two-way sync between Google Calendar and flow_state
               </p>
             </div>
           </div>
@@ -163,9 +173,9 @@ export function GoogleCalendarModal() {
                 <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
                   {user
                     ? googleCalendarConnected
-                      ? "Your flow_state account is authorized for Google Calendar sync."
-                      : "Authorize Google Calendar on this same flow_state account to push tasks and time blocks."
-                    : "Log in with Google so your cloud backup and Google Calendar stay synced under one account."}
+                      ? "Your flow_state account is authorized for two-way async Google Calendar sync."
+                      : "Authorize Google Calendar on this same flow_state account to sync tasks, events, and time blocks both ways."
+                    : "Log in with Google so your cloud backup and Google Calendar stay synced two ways under one account."}
                 </p>
               </div>
             </div>
@@ -207,9 +217,32 @@ export function GoogleCalendarModal() {
                   </select>
                 </div>
 
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-xs">
+                  <span className="font-medium text-[var(--text-primary)]">
+                    Sync direction
+                  </span>
+                  <select
+                    value={googleCalendarDirection}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setGoogleCalendarDirection(
+                        val === "push_only" || val === "pull_only"
+                          ? val
+                          : "two_way"
+                      );
+                    }}
+                    aria-label="Google Calendar sync direction"
+                    className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] px-2 py-1 text-xs text-[var(--text-primary)]"
+                  >
+                    <option value="two_way">Two-way (Google ↔ flow_state)</option>
+                    <option value="push_only">Push only (flow_state → Google)</option>
+                    <option value="pull_only">Pull only (Google → flow_state)</option>
+                  </select>
+                </div>
+
                 <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2 text-xs">
                   <span className="font-medium text-[var(--text-primary)]">
-                    Auto-sync changes to Google Calendar
+                    Auto-sync asynchronously (edits, focus &amp; background)
                   </span>
                   <input
                     type="checkbox"
@@ -224,14 +257,18 @@ export function GoogleCalendarModal() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || googleCalendarSyncing}
                     onClick={() => void handleSyncNow()}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-50"
                   >
                     <RefreshCw
-                      className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`}
+                      className={`h-3.5 w-3.5 ${
+                        busy || googleCalendarSyncing ? "animate-spin" : ""
+                      }`}
                     />
-                    Sync now to Google Calendar
+                    {busy || googleCalendarSyncing
+                      ? "Syncing both ways..."
+                      : "Sync two-way now"}
                   </button>
 
                   <button
@@ -249,6 +286,9 @@ export function GoogleCalendarModal() {
                   <p className="text-[11px] text-[var(--text-muted)]">
                     Last Google Calendar sync:{" "}
                     {new Date(lastGoogleSyncAt).toLocaleString()}
+                    {lastGoogleSyncStats
+                      ? ` (${lastGoogleSyncStats.created} pushed, ${lastGoogleSyncStats.updated} updated, ${lastGoogleSyncStats.pulled} pulled)`
+                      : ""}
                   </p>
                 )}
               </div>
@@ -258,8 +298,7 @@ export function GoogleCalendarModal() {
           <div className="flex items-start gap-2 rounded-xl border border-[var(--border-subtle)] bg-white/[0.02] p-3 text-[11px] text-[var(--text-muted)]">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-success)]" />
             <span>
-              Events sync idempotently using your signed-in account — re-syncing
-              updates existing items without creating duplicates.
+              Events sync idempotently both ways using timestamps and content matching — changes in Google Calendar pull into flow_state automatically and local edits push back without duplicates.
             </span>
           </div>
 

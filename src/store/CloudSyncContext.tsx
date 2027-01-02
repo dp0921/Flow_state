@@ -22,7 +22,12 @@ import {
   SUPABASE_URL,
 } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
-import { buildGoogleCalendarEvents } from "@/lib/calendar/googleCalendarSync";
+import {
+  applyTwoWaySyncResponseToPlanner,
+  buildGoogleCalendarEvents,
+  GoogleSyncDirection,
+  TwoWaySyncResponsePayload,
+} from "@/lib/calendar/googleCalendarSync";
 import {
   applyJarvisInboxItems,
   fetchJarvisFeedSettings,
@@ -70,11 +75,22 @@ interface CloudSyncContextValue {
   disableE2eePassphrase: () => void;
   mergeCloudAndLocal: () => Promise<boolean>;
   googleCalendarConnected: boolean;
+  googleCalendarSyncing: boolean;
   googleCalendarAutoSync: boolean;
   googleCalendarTarget: "primary" | "flow_state";
+  googleCalendarDirection: GoogleSyncDirection;
   lastGoogleSyncAt: string | null;
+  lastGoogleSyncStats: {
+    created: number;
+    updated: number;
+    pulled: number;
+    deletedRemote: number;
+    deletedLocal: number;
+    syncedAt: string;
+  } | null;
   setGoogleCalendarAutoSync: (enabled: boolean) => void;
   setGoogleCalendarTarget: (target: "primary" | "flow_state") => void;
+  setGoogleCalendarDirection: (dir: GoogleSyncDirection) => void;
   calendarModalOpen: boolean;
   setCalendarModalOpen: (open: boolean) => void;
   googleProviderEnabled: boolean | null;
@@ -83,10 +99,16 @@ interface CloudSyncContextValue {
     providerDisabled?: boolean;
     error?: string;
   }>;
-  syncGoogleCalendarNow: () => Promise<{
+  syncGoogleCalendarNow: (options?: {
+    silent?: boolean;
+    direction?: GoogleSyncDirection;
+  }) => Promise<{
     ok: boolean;
     created?: number;
     updated?: number;
+    pulled?: number;
+    deletedRemote?: number;
+    deletedLocal?: number;
     needsReauth?: boolean;
     error?: string;
   }>;
@@ -175,10 +197,20 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [googleCalendarConnected, setGoogleCalendarConnected] = useState(false);
+  const [googleCalendarSyncing, setGoogleCalendarSyncing] = useState(false);
   const [googleProviderEnabled, setGoogleProviderEnabled] = useState<boolean | null>(null);
-  const [googleCalendarAutoSync, setGoogleCalendarAutoSyncState] = useState(false);
+  const [googleCalendarAutoSync, setGoogleCalendarAutoSyncState] = useState(true);
   const [googleCalendarTarget, setGoogleCalendarTargetState] = useState<"primary" | "flow_state">("flow_state");
+  const [googleCalendarDirection, setGoogleCalendarDirectionState] = useState<GoogleSyncDirection>("two_way");
   const [lastGoogleSyncAt, setLastGoogleSyncAt] = useState<string | null>(null);
+  const [lastGoogleSyncStats, setLastGoogleSyncStats] = useState<{
+    created: number;
+    updated: number;
+    pulled: number;
+    deletedRemote: number;
+    deletedLocal: number;
+    syncedAt: string;
+  } | null>(null);
   const [jarvisModalOpen, setJarvisModalOpen] = useState(false);
   const [jarvisFeed, setJarvisFeed] = useState<JarvisFeedRecord | null>(null);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
@@ -188,7 +220,21 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
   >(null);
 
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const googleSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const googleSyncInFlightRef = useRef<Promise<{
+    ok: boolean;
+    created?: number;
+    updated?: number;
+    pulled?: number;
+    deletedRemote?: number;
+    deletedLocal?: number;
+    needsReauth?: boolean;
+    error?: string;
+  }> | null>(null);
+  const googleSyncQueuedRef = useRef(false);
+  const lastGoogleSyncMsRef = useRef(0);
   const applyingRemoteRef = useRef(false);
+  const applyingGoogleRemoteRef = useRef(false);
   const processingJarvisInboxRef = useRef(false);
 
   const clearPendingOnboardingMarker = useCallback(() => {
@@ -230,12 +276,20 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         const parsed = JSON.parse(raw) as {
           autoSync?: boolean;
           target?: "primary" | "flow_state";
+          direction?: GoogleSyncDirection;
         };
         if (typeof parsed.autoSync === "boolean") {
           setGoogleCalendarAutoSyncState(parsed.autoSync);
         }
         if (parsed.target === "primary" || parsed.target === "flow_state") {
           setGoogleCalendarTargetState(parsed.target);
+        }
+        if (
+          parsed.direction === "two_way" ||
+          parsed.direction === "push_only" ||
+          parsed.direction === "pull_only"
+        ) {
+          setGoogleCalendarDirectionState(parsed.direction);
         }
       }
     } catch {
@@ -418,31 +472,6 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     setLastSyncedAt(res.updatedAt);
     setSyncStatus("synced");
 
-    if (googleCalendarAutoSync && googleCalendarConnected) {
-      const timeZone =
-        Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      const events = buildGoogleCalendarEvents(localPayload, { timeZone });
-      void fetch("/api/calendar/google/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          events,
-          targetCalendar: googleCalendarTarget,
-        }),
-      })
-        .then(async (r) => {
-          if (r.ok) {
-            const j = (await r.json()) as { syncedAt?: string };
-            if (j.syncedAt) setLastGoogleSyncAt(j.syncedAt);
-          } else if (r.status === 401) {
-            setGoogleCalendarConnected(false);
-          }
-        })
-        .catch(() => {
-          // Ignore transient offline sync errors
-        });
-    }
-
     if (jarvisFeed?.enabled) {
       const jRes = await upsertJarvisFeed(supabase, user.id, localPayload, {
         enabled: true,
@@ -454,14 +483,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     }
 
     return true;
-  }, [
-    googleCalendarAutoSync,
-    googleCalendarConnected,
-    googleCalendarTarget,
-    isDemoMode,
-    jarvisFeed,
-    user,
-  ]);
+  }, [isDemoMode, jarvisFeed, user]);
 
   const pullCloudToLocal = useCallback(async (): Promise<boolean> => {
     if (!user || isDemoMode) return false;
@@ -782,34 +804,46 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     setSyncStatus("offline");
   };
 
-  const setGoogleCalendarAutoSync = useCallback(
-    (enabled: boolean) => {
-      setGoogleCalendarAutoSyncState(enabled);
+  const persistGooglePrefs = useCallback(
+    (
+      autoSync: boolean,
+      target: "primary" | "flow_state",
+      direction: GoogleSyncDirection
+    ) => {
       try {
         window.localStorage.setItem(
           LOCAL_GCAL_PREFS_KEY,
-          JSON.stringify({ autoSync: enabled, target: googleCalendarTarget })
+          JSON.stringify({ autoSync, target, direction })
         );
       } catch {
         // Ignore storage errors
       }
     },
-    [googleCalendarTarget]
+    []
+  );
+
+  const setGoogleCalendarAutoSync = useCallback(
+    (enabled: boolean) => {
+      setGoogleCalendarAutoSyncState(enabled);
+      persistGooglePrefs(enabled, googleCalendarTarget, googleCalendarDirection);
+    },
+    [googleCalendarDirection, googleCalendarTarget, persistGooglePrefs]
   );
 
   const setGoogleCalendarTarget = useCallback(
     (target: "primary" | "flow_state") => {
       setGoogleCalendarTargetState(target);
-      try {
-        window.localStorage.setItem(
-          LOCAL_GCAL_PREFS_KEY,
-          JSON.stringify({ autoSync: googleCalendarAutoSync, target })
-        );
-      } catch {
-        // Ignore storage errors
-      }
+      persistGooglePrefs(googleCalendarAutoSync, target, googleCalendarDirection);
     },
-    [googleCalendarAutoSync]
+    [googleCalendarAutoSync, googleCalendarDirection, persistGooglePrefs]
+  );
+
+  const setGoogleCalendarDirection = useCallback(
+    (direction: GoogleSyncDirection) => {
+      setGoogleCalendarDirectionState(direction);
+      persistGooglePrefs(googleCalendarAutoSync, googleCalendarTarget, direction);
+    },
+    [googleCalendarAutoSync, googleCalendarTarget, persistGooglePrefs]
   );
 
   const signInWithGoogle = useCallback(async (): Promise<{
@@ -875,54 +909,222 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   }, [user]);
 
-  const syncGoogleCalendarNow = useCallback(async () => {
-    if (!user || isDemoMode) {
-      return {
-        ok: false,
-        error: "Sign in with your flow_state account first.",
-      };
-    }
-    const localPayload = extractPayload(usePlannerStore.getState());
-    const timeZone =
-      Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    const events = buildGoogleCalendarEvents(localPayload, { timeZone });
-
-    try {
-      const res = await fetch("/api/calendar/google/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          events,
-          targetCalendar: googleCalendarTarget,
-        }),
-      });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        created?: number;
-        updated?: number;
-        syncedAt?: string;
-        needsReauth?: boolean;
-        error?: string;
-      };
-      if (!res.ok) {
-        if (json.needsReauth) setGoogleCalendarConnected(false);
+  const syncGoogleCalendarNow = useCallback(
+    async (options?: {
+      silent?: boolean;
+      direction?: GoogleSyncDirection;
+    }): Promise<{
+      ok: boolean;
+      created?: number;
+      updated?: number;
+      pulled?: number;
+      deletedRemote?: number;
+      deletedLocal?: number;
+      needsReauth?: boolean;
+      error?: string;
+    }> => {
+      if (!user || isDemoMode) {
         return {
           ok: false,
-          needsReauth: json.needsReauth,
-          error: json.error ?? "Google Calendar sync failed.",
+          error: "Sign in with your flow_state account first.",
         };
       }
-      setGoogleCalendarConnected(true);
-      if (json.syncedAt) setLastGoogleSyncAt(json.syncedAt);
-      return {
-        ok: true,
-        created: json.created ?? 0,
-        updated: json.updated ?? 0,
+
+      if (googleSyncInFlightRef.current) {
+        if (options?.silent) {
+          googleSyncQueuedRef.current = true;
+          return googleSyncInFlightRef.current;
+        }
+        await googleSyncInFlightRef.current;
+      }
+
+      googleSyncQueuedRef.current = false;
+
+      const direction = options?.direction ?? googleCalendarDirection;
+
+      const run = async () => {
+        setGoogleCalendarSyncing(true);
+        try {
+          const localPayload = extractPayload(usePlannerStore.getState());
+          const timeZone =
+            Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+          const events = buildGoogleCalendarEvents(localPayload, { timeZone });
+
+          const res = await fetch("/api/calendar/google/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              events,
+              deletedEvents: localPayload.deletedGoogleEvents ?? [],
+              targetCalendar: googleCalendarTarget,
+              direction,
+              timeZone,
+            }),
+          });
+
+          const json = (await res.json()) as Partial<TwoWaySyncResponsePayload> & {
+            needsReauth?: boolean;
+            error?: string;
+          };
+
+          if (!res.ok) {
+            if (json.needsReauth) setGoogleCalendarConnected(false);
+            return {
+              ok: false,
+              needsReauth: json.needsReauth,
+              error: json.error ?? "Google Calendar sync failed.",
+            };
+          }
+
+          if (json.ok && Array.isArray(json.pulledEvents)) {
+            const latestState = usePlannerStore.getState();
+            const reconciled = applyTwoWaySyncResponseToPlanner(
+              {
+                tasks: latestState.tasks,
+                scheduleBlocks: latestState.scheduleBlocks ?? [],
+                deletedGoogleEvents: latestState.deletedGoogleEvents ?? [],
+              },
+              json as TwoWaySyncResponsePayload
+            );
+
+            if (reconciled.changed) {
+              applyingGoogleRemoteRef.current = true;
+              try {
+                latestState.applyGoogleSyncResult({
+                  tasks: reconciled.tasks,
+                  scheduleBlocks: reconciled.scheduleBlocks,
+                  deletedGoogleEvents: reconciled.deletedGoogleEvents,
+                });
+              } finally {
+                window.setTimeout(() => {
+                  applyingGoogleRemoteRef.current = false;
+                }, 800);
+              }
+            }
+          }
+
+          lastGoogleSyncMsRef.current = Date.now();
+          setGoogleCalendarConnected(true);
+          const syncedAt = json.syncedAt ?? new Date().toISOString();
+          setLastGoogleSyncAt(syncedAt);
+          setLastGoogleSyncStats({
+            created: json.created ?? 0,
+            updated: json.updated ?? 0,
+            pulled: json.pulled ?? 0,
+            deletedRemote: json.deletedRemote ?? 0,
+            deletedLocal: json.deletedLocal ?? 0,
+            syncedAt,
+          });
+
+          return {
+            ok: true,
+            created: json.created ?? 0,
+            updated: json.updated ?? 0,
+            pulled: json.pulled ?? 0,
+            deletedRemote: json.deletedRemote ?? 0,
+            deletedLocal: json.deletedLocal ?? 0,
+          };
+        } catch {
+          return {
+            ok: false,
+            error: "Network error reaching Google Calendar.",
+          };
+        } finally {
+          setGoogleCalendarSyncing(false);
+          googleSyncInFlightRef.current = null;
+        }
       };
-    } catch {
-      return { ok: false, error: "Network error reaching Google Calendar." };
+
+      const promise = run();
+      googleSyncInFlightRef.current = promise;
+      const result = await promise;
+
+      if (googleSyncQueuedRef.current) {
+        googleSyncQueuedRef.current = false;
+        window.setTimeout(() => {
+          void syncGoogleCalendarNow({ silent: true });
+        }, 350);
+      }
+
+      return result;
+    },
+    [googleCalendarDirection, googleCalendarTarget, isDemoMode, user]
+  );
+
+  // Async background two-way sync:
+  // 1) Immediate pull+push when connected + auto-sync enabled
+  // 2) Debounced async push+pull on local calendar/task/goal edits
+  // 3) Window focus / tab visibility return sync + 45s background poll
+  useEffect(() => {
+    if (
+      !user ||
+      isDemoMode ||
+      !googleCalendarConnected ||
+      !googleCalendarAutoSync ||
+      pendingConflict ||
+      e2eeLockedEnvelope
+    ) {
+      return;
     }
-  }, [googleCalendarTarget, isDemoMode, user]);
+
+    if (Date.now() - lastGoogleSyncMsRef.current > 8_000) {
+      void syncGoogleCalendarNow({ silent: true });
+    }
+
+    const unsubscribe = usePlannerStore.subscribe((state, prevState) => {
+      if (applyingGoogleRemoteRef.current || applyingRemoteRef.current) return;
+      if (!state.hydrated) return;
+      const calendarSliceChanged =
+        state.tasks !== prevState.tasks ||
+        state.scheduleBlocks !== prevState.scheduleBlocks ||
+        state.goals !== prevState.goals ||
+        state.deletedGoogleEvents !== prevState.deletedGoogleEvents;
+
+      if (calendarSliceChanged) {
+        if (googleSyncTimerRef.current) clearTimeout(googleSyncTimerRef.current);
+        googleSyncTimerRef.current = setTimeout(() => {
+          void syncGoogleCalendarNow({ silent: true });
+        }, 1200);
+      }
+    });
+
+    const handleVisibilityOrFocus = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastGoogleSyncMsRef.current >= 12_000
+      ) {
+        void syncGoogleCalendarNow({ silent: true });
+      }
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
+    const intervalId = window.setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastGoogleSyncMsRef.current >= 40_000
+      ) {
+        void syncGoogleCalendarNow({ silent: true });
+      }
+    }, 45_000);
+
+    return () => {
+      unsubscribe();
+      if (googleSyncTimerRef.current) clearTimeout(googleSyncTimerRef.current);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [
+    e2eeLockedEnvelope,
+    googleCalendarAutoSync,
+    googleCalendarConnected,
+    isDemoMode,
+    pendingConflict,
+    syncGoogleCalendarNow,
+    user,
+  ]);
 
   const disconnectGoogleCalendar = useCallback(async () => {
     setGoogleCalendarConnected(false);
@@ -1054,11 +1256,15 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         disableE2eePassphrase,
         mergeCloudAndLocal,
         googleCalendarConnected,
+        googleCalendarSyncing,
         googleCalendarAutoSync,
         googleCalendarTarget,
+        googleCalendarDirection,
         lastGoogleSyncAt,
+        lastGoogleSyncStats,
         setGoogleCalendarAutoSync,
         setGoogleCalendarTarget,
+        setGoogleCalendarDirection,
         calendarModalOpen,
         setCalendarModalOpen,
         googleProviderEnabled,

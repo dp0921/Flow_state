@@ -39,6 +39,10 @@ export interface Task {
   category?: PlannerCategory;
   priority?: 1 | 2 | 3;
   topThree?: boolean;
+  updatedAt?: string;
+  googleEventId?: string;
+  googleCalendarId?: string;
+  googleUpdatedAt?: string;
 }
 
 export interface GoalMilestone {
@@ -139,6 +143,17 @@ export interface ScheduleBlock {
   title: string;
   category: PlannerCategory;
   completed: boolean;
+  updatedAt?: string;
+  googleEventId?: string;
+  googleCalendarId?: string;
+  googleUpdatedAt?: string;
+}
+
+export interface DeletedGoogleEventTombstone {
+  flowStateId?: string;
+  googleEventId?: string;
+  calendarId?: string;
+  deletedAt: string;
 }
 
 export type GroceryAisle = "Produce" | "Dairy" | "Pantry" | "Other";
@@ -252,4 +267,5 @@ export interface PlannerDataPayload {
   notes?: NoteEntry[];
   bills?: RecurringBill[];
   assistantMessages?: AssistantMessage[];
+  deletedGoogleEvents?: DeletedGoogleEventTombstone[];
 }

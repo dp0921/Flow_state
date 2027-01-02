@@ -3,6 +3,7 @@ import { createEmptyData, createSampleData } from "@/config/sampleData";
 import {
   AssistantMessage,
   Book,
+  DeletedGoogleEventTombstone,
   Goal,
   GroceryItem,
   Habit,
@@ -126,6 +127,11 @@ export interface PlannerStoreState extends PlannerDataPayload {
   clearAssistantMessages: () => void;
 
   updateSettings: (patch: Partial<UserSettings>) => void;
+  applyGoogleSyncResult: (patch: {
+    tasks: Task[];
+    scheduleBlocks: ScheduleBlock[];
+    deletedGoogleEvents: DeletedGoogleEventTombstone[];
+  }) => void;
   replaceAllData: (payload: PlannerDataPayload) => void;
   clearSampleData: () => void;
   restoreSampleData: () => void;
@@ -154,6 +160,7 @@ export function extractPayload(s: PlannerStoreState): PlannerDataPayload {
     notes: s.notes ?? [],
     bills: s.bills ?? [],
     assistantMessages: s.assistantMessages ?? [],
+    deletedGoogleEvents: s.deletedGoogleEvents ?? [],
   };
 }
 
@@ -251,25 +258,53 @@ export function createPlannerSlice(
 
     addTask: (input) =>
       commit((s) => ({
-        tasks: [...s.tasks, { ...input, id: makeId("task") }],
+        tasks: [
+          ...s.tasks,
+          {
+            ...input,
+            id: makeId("task"),
+            updatedAt: input.updatedAt ?? new Date().toISOString(),
+          },
+        ],
       })),
 
     toggleTask: (id) =>
-      commit((s) => ({
-        tasks: s.tasks.map((t) =>
-          t.id === id ? { ...t, completed: !t.completed } : t
-        ),
-      })),
+      commit((s) => {
+        const now = new Date().toISOString();
+        return {
+          tasks: s.tasks.map((t) =>
+            t.id === id ? { ...t, completed: !t.completed, updatedAt: now } : t
+          ),
+        };
+      }),
 
     updateTask: (id, patch) =>
-      commit((s) => ({
-        tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
-      })),
+      commit((s) => {
+        const now = new Date().toISOString();
+        return {
+          tasks: s.tasks.map((t) =>
+            t.id === id ? { ...t, ...patch, updatedAt: now } : t
+          ),
+        };
+      }),
 
     deleteTask: (id) =>
-      commit((s) => ({
-        tasks: s.tasks.filter((t) => t.id !== id),
-      })),
+      commit((s) => {
+        const target = s.tasks.find((t) => t.id === id);
+        const tombstones = [...(s.deletedGoogleEvents ?? [])];
+        if (target) {
+          tombstones.push({
+            flowStateId: `task:${target.id}`,
+            googleEventId: target.googleEventId,
+            calendarId: target.googleCalendarId,
+            deletedAt: new Date().toISOString(),
+          });
+        }
+        return {
+          tasks: s.tasks.filter((t) => t.id !== id),
+          deletedGoogleEvents: tombstones.slice(-100),
+        };
+      }),
 
     addGoal: (input) =>
       commit((s) => ({
@@ -565,28 +600,53 @@ export function createPlannerSlice(
       commit((s) => ({
         scheduleBlocks: [
           ...(s.scheduleBlocks ?? []),
-          { ...input, id: makeId("sb") },
+          {
+            ...input,
+            id: makeId("sb"),
+            updatedAt: input.updatedAt ?? new Date().toISOString(),
+          },
         ].sort((a, b) => a.time.localeCompare(b.time)),
       })),
 
     updateScheduleBlock: (id, patch) =>
-      commit((s) => ({
-        scheduleBlocks: (s.scheduleBlocks ?? [])
-          .map((b) => (b.id === id ? { ...b, ...patch } : b))
-          .sort((a, b) => a.time.localeCompare(b.time)),
-      })),
+      commit((s) => {
+        const now = new Date().toISOString();
+        return {
+          scheduleBlocks: (s.scheduleBlocks ?? [])
+            .map((b) => (b.id === id ? { ...b, ...patch, updatedAt: now } : b))
+            .sort((a, b) => a.time.localeCompare(b.time)),
+        };
+      }),
 
     toggleScheduleBlock: (id) =>
-      commit((s) => ({
-        scheduleBlocks: (s.scheduleBlocks ?? []).map((b) =>
-          b.id === id ? { ...b, completed: !b.completed } : b
-        ),
-      })),
+      commit((s) => {
+        const now = new Date().toISOString();
+        return {
+          scheduleBlocks: (s.scheduleBlocks ?? []).map((b) =>
+            b.id === id
+              ? { ...b, completed: !b.completed, updatedAt: now }
+              : b
+          ),
+        };
+      }),
 
     deleteScheduleBlock: (id) =>
-      commit((s) => ({
-        scheduleBlocks: (s.scheduleBlocks ?? []).filter((b) => b.id !== id),
-      })),
+      commit((s) => {
+        const target = (s.scheduleBlocks ?? []).find((b) => b.id === id);
+        const tombstones = [...(s.deletedGoogleEvents ?? [])];
+        if (target) {
+          tombstones.push({
+            flowStateId: `block:${target.id}`,
+            googleEventId: target.googleEventId,
+            calendarId: target.googleCalendarId,
+            deletedAt: new Date().toISOString(),
+          });
+        }
+        return {
+          scheduleBlocks: (s.scheduleBlocks ?? []).filter((b) => b.id !== id),
+          deletedGoogleEvents: tombstones.slice(-100),
+        };
+      }),
 
     addGrocery: (input) =>
       commit((s) => ({
@@ -807,6 +867,13 @@ export function createPlannerSlice(
     updateSettings: (patch) =>
       commit((s) => ({
         settings: { ...s.settings, ...patch },
+      })),
+
+    applyGoogleSyncResult: (patch) =>
+      commit(() => ({
+        tasks: patch.tasks,
+        scheduleBlocks: patch.scheduleBlocks,
+        deletedGoogleEvents: patch.deletedGoogleEvents,
       })),
 
     replaceAllData: (payload) => commit(() => ({ ...payload })),
