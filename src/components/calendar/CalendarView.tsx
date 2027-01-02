@@ -21,7 +21,7 @@ interface CalendarViewProps {
 export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
   const planner = useActivePlanner();
   const { setActiveYear } = useActiveYear();
-  const { calendarFeed, setCalendarModalOpen } = useCloudSync();
+  const { googleCalendarConnected, setCalendarModalOpen } = useCloudSync();
   const [mode, setMode] = useState<"week" | "month">("week");
 
   const anchor = parseLocalDateKey(planner.selectedDate);
@@ -77,9 +77,9 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
           >
             <CalendarIcon className="h-3.5 w-3.5 text-[var(--accent-soft)]" />
             <span>
-              {calendarFeed?.enabled
-                ? "Mac Calendar · Syncing"
-                : "Connect Mac Calendar"}
+              {googleCalendarConnected
+                ? "Google Calendar · Connected"
+                : "Connect Google Calendar"}
             </span>
           </button>
 

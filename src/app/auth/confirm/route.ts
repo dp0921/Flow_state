@@ -12,6 +12,8 @@ const ALLOWED_OTP_TYPES = new Set<EmailOtpType>([
   "magiclink",
 ]);
 
+export const GCAL_TOKEN_COOKIE = "fs_gcal_token";
+
 function noStoreRedirect(url: URL) {
   const response = NextResponse.redirect(url);
   response.headers.set("Cache-Control", "no-store");
@@ -19,10 +21,12 @@ function noStoreRedirect(url: URL) {
 }
 
 /**
- * Handles email confirmation & magic-link token_hash exchanges cleanly.
+ * Handles both email confirmation/magic-link token_hash exchanges AND
+ * Google OAuth PKCE `?code=` callbacks (capturing Google Calendar provider_token).
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
+  const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const rawType = searchParams.get("type");
   const type =
@@ -32,11 +36,35 @@ export async function GET(request: NextRequest) {
 
   const redirectTo = request.nextUrl.clone();
   redirectTo.pathname = "/app";
+  redirectTo.searchParams.delete("code");
   redirectTo.searchParams.delete("token_hash");
   redirectTo.searchParams.delete("type");
 
   if (!isSupabaseConfigured()) {
     return noStoreRedirect(redirectTo);
+  }
+
+  if (code) {
+    try {
+      const supabase = await createClient();
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error) {
+        const res = noStoreRedirect(redirectTo);
+        const providerToken = data.session?.provider_token;
+        if (providerToken) {
+          res.cookies.set(GCAL_TOKEN_COOKIE, providerToken, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production",
+            path: "/",
+            maxAge: 3500,
+          });
+        }
+        return res;
+      }
+    } catch {
+      // Fall through to error flag below
+    }
   }
 
   if (tokenHash && type) {

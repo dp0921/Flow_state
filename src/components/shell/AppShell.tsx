@@ -29,8 +29,9 @@ import { WellnessView } from "@/components/wellness/WellnessView";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { CloudSyncModal } from "@/components/settings/CloudSyncModal";
 import { EmailSummaryModal } from "@/components/settings/EmailSummaryModal";
+import { JarvisSyncModal } from "@/components/settings/JarvisSyncModal";
 import { SampleDataOnboardingModal } from "@/components/settings/SampleDataOnboardingModal";
-import { AppleCalendarModal } from "@/components/calendar/AppleCalendarModal";
+import { GoogleCalendarModal } from "@/components/calendar/GoogleCalendarModal";
 
 function ModuleSkeleton() {
   return (
@@ -339,7 +340,8 @@ export function AppShell() {
         />
 
         <CloudSyncModal />
-        <AppleCalendarModal />
+        <GoogleCalendarModal />
+        <JarvisSyncModal />
         <EmailSummaryModal />
         <SampleDataOnboardingModal />
         <UndoToast />

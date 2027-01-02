@@ -18,12 +18,16 @@ import {
 } from "@/lib/sync/e2eeCrypto";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
+import { buildGoogleCalendarEvents } from "@/lib/calendar/googleCalendarSync";
 import {
-  CalendarFeedRecord,
-  fetchCalendarFeedSettings,
-  generateCalendarFeedToken,
-  upsertCalendarFeed,
-} from "@/lib/supabase/calendarFeed";
+  applyJarvisInboxItems,
+  fetchJarvisFeedSettings,
+  fetchPendingJarvisInbox,
+  generateJarvisToken,
+  JarvisFeedRecord,
+  markJarvisInboxProcessed,
+  upsertJarvisFeed,
+} from "@/lib/supabase/jarvisBridge";
 import {
   CloudBackupRecord,
   DEFAULT_SUMMARY_PREFERENCES,
@@ -61,14 +65,35 @@ interface CloudSyncContextValue {
   ) => Promise<{ ok: boolean; error?: string }>;
   disableE2eePassphrase: () => void;
   mergeCloudAndLocal: () => Promise<boolean>;
-  calendarFeed: CalendarFeedRecord | null;
+  googleCalendarConnected: boolean;
+  googleCalendarAutoSync: boolean;
+  googleCalendarTarget: "primary" | "flow_state";
+  lastGoogleSyncAt: string | null;
+  setGoogleCalendarAutoSync: (enabled: boolean) => void;
+  setGoogleCalendarTarget: (target: "primary" | "flow_state") => void;
   calendarModalOpen: boolean;
   setCalendarModalOpen: (open: boolean) => void;
-  toggleAppleCalendarFeed: (
+  signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  syncGoogleCalendarNow: () => Promise<{
+    ok: boolean;
+    created?: number;
+    updated?: number;
+    needsReauth?: boolean;
+    error?: string;
+  }>;
+  disconnectGoogleCalendar: () => Promise<void>;
+  jarvisFeed: JarvisFeedRecord | null;
+  jarvisModalOpen: boolean;
+  setJarvisModalOpen: (open: boolean) => void;
+  toggleJarvisFeed: (
     enabled: boolean
   ) => Promise<{ ok: boolean; error?: string }>;
-  regenerateAppleCalendarToken: () => Promise<{ ok: boolean; error?: string }>;
-  syncAppleCalendarFeedNow: () => Promise<{ ok: boolean; error?: string }>;
+  regenerateJarvisToken: () => Promise<{ ok: boolean; error?: string }>;
+  syncJarvisNow: () => Promise<{
+    ok: boolean;
+    imported?: number;
+    error?: string;
+  }>;
   summaryPrefs: SummaryPreferences;
   cloudModalOpen: boolean;
   setCloudModalOpen: (open: boolean) => void;
@@ -95,6 +120,7 @@ interface CloudSyncContextValue {
 }
 
 const LOCAL_SUMMARY_KEY = "flow_state_summary_prefs_v1";
+const LOCAL_GCAL_PREFS_KEY = "flow_state_gcal_prefs_v1";
 const PENDING_ONBOARDING_EMAIL_KEY = "flow_state_pending_onboarding_email_v1";
 
 const CloudSyncContext = createContext<CloudSyncContextValue | null>(null);
@@ -139,7 +165,12 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
   );
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
-  const [calendarFeed, setCalendarFeed] = useState<CalendarFeedRecord | null>(null);
+  const [googleCalendarConnected, setGoogleCalendarConnected] = useState(false);
+  const [googleCalendarAutoSync, setGoogleCalendarAutoSyncState] = useState(false);
+  const [googleCalendarTarget, setGoogleCalendarTargetState] = useState<"primary" | "flow_state">("flow_state");
+  const [lastGoogleSyncAt, setLastGoogleSyncAt] = useState<string | null>(null);
+  const [jarvisModalOpen, setJarvisModalOpen] = useState(false);
+  const [jarvisFeed, setJarvisFeed] = useState<JarvisFeedRecord | null>(null);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [sampleOnboardingOpen, setSampleOnboardingOpen] = useState(false);
   const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<
@@ -148,6 +179,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
 
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const applyingRemoteRef = useRef(false);
+  const processingJarvisInboxRef = useRef(false);
 
   const clearPendingOnboardingMarker = useCallback(() => {
     if (typeof window !== "undefined") {
@@ -178,10 +210,40 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Initialize local summary preferences & stored E2EE state on client mount
+  // Initialize local summary preferences, Google Calendar prefs & stored E2EE state on client mount
   useEffect(() => {
     setSummaryPrefs(loadLocalSummaryPrefs());
     setE2eeEnabled(Boolean(getStoredE2eePassphrase()));
+    try {
+      const raw = window.localStorage.getItem(LOCAL_GCAL_PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          autoSync?: boolean;
+          target?: "primary" | "flow_state";
+        };
+        if (typeof parsed.autoSync === "boolean") {
+          setGoogleCalendarAutoSyncState(parsed.autoSync);
+        }
+        if (parsed.target === "primary" || parsed.target === "flow_state") {
+          setGoogleCalendarTargetState(parsed.target);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const refreshGoogleCalendarStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/calendar/google/status", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as { connected?: boolean };
+      setGoogleCalendarConnected(Boolean(json.connected));
+    } catch {
+      // Ignore offline errors
+    }
   }, []);
 
   const hydrateCloudForUser = useCallback(
@@ -192,15 +254,14 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
       setSyncStatus("syncing");
       setSyncError(null);
 
-      const [backupRes, prefsRes, feedRes] = await Promise.all([
+      const [backupRes, prefsRes, jarvisRes] = await Promise.all([
         fetchCloudBackup(supabase, userId),
         fetchSummaryPreferences(supabase, userId),
-        fetchCalendarFeedSettings(supabase, userId),
+        fetchJarvisFeedSettings(supabase, userId),
       ]);
 
-      if (feedRes.data) {
-        setCalendarFeed(feedRes.data);
-      }
+      void refreshGoogleCalendarStatus();
+      setJarvisFeed(jarvisRes.data ?? null);
 
       if (prefsRes.data) {
         setSummaryPrefs(prefsRes.data);
@@ -252,7 +313,7 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         setSyncStatus("synced");
       }
     },
-    [isDemoMode]
+    [isDemoMode, refreshGoogleCalendarStatus]
   );
 
   // Listen to Supabase Auth state
@@ -311,7 +372,8 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         setPendingConflict(null);
         setLastSyncedAt(null);
-        setCalendarFeed(null);
+        setGoogleCalendarConnected(false);
+        setJarvisFeed(null);
         setSyncError(null);
         setSyncStatus("offline");
       }
@@ -346,18 +408,50 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     setLastSyncedAt(res.updatedAt);
     setSyncStatus("synced");
 
-    if (calendarFeed?.enabled) {
-      const feedRes = await upsertCalendarFeed(supabase, user.id, localPayload, {
+    if (googleCalendarAutoSync && googleCalendarConnected) {
+      const timeZone =
+        Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const events = buildGoogleCalendarEvents(localPayload, { timeZone });
+      void fetch("/api/calendar/google/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          events,
+          targetCalendar: googleCalendarTarget,
+        }),
+      })
+        .then(async (r) => {
+          if (r.ok) {
+            const j = (await r.json()) as { syncedAt?: string };
+            if (j.syncedAt) setLastGoogleSyncAt(j.syncedAt);
+          } else if (r.status === 401) {
+            setGoogleCalendarConnected(false);
+          }
+        })
+        .catch(() => {
+          // Ignore transient offline sync errors
+        });
+    }
+
+    if (jarvisFeed?.enabled) {
+      const jRes = await upsertJarvisFeed(supabase, user.id, localPayload, {
         enabled: true,
-        feedToken: calendarFeed.feedToken,
+        feedToken: jarvisFeed.feedToken,
       });
-      if (feedRes.data) {
-        setCalendarFeed(feedRes.data);
+      if (jRes.data) {
+        setJarvisFeed(jRes.data);
       }
     }
 
     return true;
-  }, [calendarFeed, isDemoMode, user]);
+  }, [
+    googleCalendarAutoSync,
+    googleCalendarConnected,
+    googleCalendarTarget,
+    isDemoMode,
+    jarvisFeed,
+    user,
+  ]);
 
   const pullCloudToLocal = useCallback(async (): Promise<boolean> => {
     if (!user || isDemoMode) return false;
@@ -487,6 +581,92 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     setE2eeEnabled(false);
   }, []);
 
+  const processJarvisInbox = useCallback(
+    async (userId: string): Promise<number> => {
+      if (
+        processingJarvisInboxRef.current ||
+        isDemoMode ||
+        e2eeLockedEnvelope ||
+        pendingConflict
+      ) {
+        return 0;
+      }
+      const plannerState = usePlannerStore.getState();
+      if (!plannerState.hydrated) return 0;
+
+      const supabase = createClient();
+      if (!supabase) return 0;
+
+      processingJarvisInboxRef.current = true;
+      try {
+        const res = await fetchPendingJarvisInbox(supabase, userId);
+        if (res.error || res.items.length === 0) return 0;
+
+        const { appliedCount, processedIds } = applyJarvisInboxItems(
+          res.items,
+          usePlannerStore.getState()
+        );
+        await markJarvisInboxProcessed(supabase, userId, processedIds);
+        return appliedCount;
+      } finally {
+        processingJarvisInboxRef.current = false;
+      }
+    },
+    [e2eeLockedEnvelope, isDemoMode, pendingConflict]
+  );
+
+  // Live Realtime + fallback polling for incoming Jarvis tasks/habits
+  useEffect(() => {
+    if (
+      !user ||
+      isDemoMode ||
+      !jarvisFeed?.enabled ||
+      e2eeLockedEnvelope ||
+      pendingConflict
+    ) {
+      return;
+    }
+
+    const supabase = createClient();
+    if (!supabase) return;
+
+    void processJarvisInbox(user.id);
+
+    const channel = supabase
+      .channel(`jarvis-inbox-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "jarvis_inbox",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          void processJarvisInbox(user.id);
+        }
+      )
+      .subscribe();
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void processJarvisInbox(user.id);
+      }
+    }, 20_000);
+
+    return () => {
+      window.clearInterval(intervalId);
+      void supabase.removeChannel(channel);
+    };
+  }, [
+    e2eeLockedEnvelope,
+    isDemoMode,
+    jarvisFeed?.enabled,
+    pendingConflict,
+    processJarvisInbox,
+    user,
+  ]);
+
   // Debounced auto-sync when local planner state settles
   useEffect(() => {
     if (!user || isDemoMode || pendingConflict || e2eeLockedEnvelope) return;
@@ -586,17 +766,142 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setPendingConflict(null);
     setLastSyncedAt(null);
-    setCalendarFeed(null);
+    setGoogleCalendarConnected(false);
+    setJarvisFeed(null);
     setSyncError(null);
     setSyncStatus("offline");
   };
 
-  const toggleAppleCalendarFeed = useCallback(
+  const setGoogleCalendarAutoSync = useCallback(
+    (enabled: boolean) => {
+      setGoogleCalendarAutoSyncState(enabled);
+      try {
+        window.localStorage.setItem(
+          LOCAL_GCAL_PREFS_KEY,
+          JSON.stringify({ autoSync: enabled, target: googleCalendarTarget })
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [googleCalendarTarget]
+  );
+
+  const setGoogleCalendarTarget = useCallback(
+    (target: "primary" | "flow_state") => {
+      setGoogleCalendarTargetState(target);
+      try {
+        window.localStorage.setItem(
+          LOCAL_GCAL_PREFS_KEY,
+          JSON.stringify({ autoSync: googleCalendarAutoSync, target })
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [googleCalendarAutoSync]
+  );
+
+  const signInWithGoogle = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => {
+    const supabase = createClient();
+    if (!supabase) {
+      return { ok: false, error: "Supabase environment variables are missing." };
+    }
+    const redirectTo = `${window.location.origin}/auth/confirm`;
+    const scopes = "https://www.googleapis.com/auth/calendar.events";
+
+    if (user && typeof supabase.auth.linkIdentity === "function") {
+      const { error: linkErr } = await supabase.auth.linkIdentity({
+        provider: "google",
+        options: {
+          redirectTo,
+          scopes,
+          queryParams: { access_type: "offline", prompt: "consent" },
+        },
+      });
+      if (!linkErr) return { ok: true };
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo,
+        scopes,
+        queryParams: { access_type: "offline", prompt: "consent" },
+      },
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }, [user]);
+
+  const syncGoogleCalendarNow = useCallback(async () => {
+    if (!user || isDemoMode) {
+      return {
+        ok: false,
+        error: "Sign in with your flow_state account first.",
+      };
+    }
+    const localPayload = extractPayload(usePlannerStore.getState());
+    const timeZone =
+      Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const events = buildGoogleCalendarEvents(localPayload, { timeZone });
+
+    try {
+      const res = await fetch("/api/calendar/google/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          events,
+          targetCalendar: googleCalendarTarget,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        created?: number;
+        updated?: number;
+        syncedAt?: string;
+        needsReauth?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        if (json.needsReauth) setGoogleCalendarConnected(false);
+        return {
+          ok: false,
+          needsReauth: json.needsReauth,
+          error: json.error ?? "Google Calendar sync failed.",
+        };
+      }
+      setGoogleCalendarConnected(true);
+      if (json.syncedAt) setLastGoogleSyncAt(json.syncedAt);
+      return {
+        ok: true,
+        created: json.created ?? 0,
+        updated: json.updated ?? 0,
+      };
+    } catch {
+      return { ok: false, error: "Network error reaching Google Calendar." };
+    }
+  }, [googleCalendarTarget, isDemoMode, user]);
+
+  const disconnectGoogleCalendar = useCallback(async () => {
+    setGoogleCalendarConnected(false);
+    setGoogleCalendarAutoSync(false);
+    try {
+      await fetch("/api/calendar/google/status", { method: "DELETE" });
+    } catch {
+      // Ignore network errors
+    }
+  }, [setGoogleCalendarAutoSync]);
+
+  const toggleJarvisFeed = useCallback(
     async (enabled: boolean): Promise<{ ok: boolean; error?: string }> => {
       if (!user || isDemoMode) {
         return {
           ok: false,
-          error: "Sign in to Cloud Sync first to host an auto-sync webcal feed.",
+          error: "Sign in to Cloud Sync first to enable Jarvis integration.",
         };
       }
       const supabase = createClient();
@@ -604,20 +909,23 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: "Supabase environment variables are missing." };
       }
       const localPayload = extractPayload(usePlannerStore.getState());
-      const res = await upsertCalendarFeed(supabase, user.id, localPayload, {
+      const res = await upsertJarvisFeed(supabase, user.id, localPayload, {
         enabled,
-        feedToken: calendarFeed?.feedToken,
+        feedToken: jarvisFeed?.feedToken,
       });
       if (res.error || !res.data) {
-        return { ok: false, error: res.error ?? "Failed to update calendar feed." };
+        return { ok: false, error: res.error ?? "Failed to update Jarvis sync." };
       }
-      setCalendarFeed(res.data);
+      setJarvisFeed(res.data);
+      if (enabled) {
+        void processJarvisInbox(user.id);
+      }
       return { ok: true };
     },
-    [calendarFeed?.feedToken, isDemoMode, user]
+    [isDemoMode, jarvisFeed?.feedToken, processJarvisInbox, user]
   );
 
-  const regenerateAppleCalendarToken = useCallback(async (): Promise<{
+  const regenerateJarvisToken = useCallback(async (): Promise<{
     ok: boolean;
     error?: string;
   }> => {
@@ -629,19 +937,20 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: "Supabase environment variables are missing." };
     }
     const localPayload = extractPayload(usePlannerStore.getState());
-    const res = await upsertCalendarFeed(supabase, user.id, localPayload, {
-      enabled: calendarFeed?.enabled ?? true,
-      feedToken: generateCalendarFeedToken(),
+    const res = await upsertJarvisFeed(supabase, user.id, localPayload, {
+      enabled: jarvisFeed?.enabled ?? true,
+      feedToken: generateJarvisToken(),
     });
     if (res.error || !res.data) {
-      return { ok: false, error: res.error ?? "Failed to regenerate link." };
+      return { ok: false, error: res.error ?? "Failed to rotate Jarvis token." };
     }
-    setCalendarFeed(res.data);
+    setJarvisFeed(res.data);
     return { ok: true };
-  }, [calendarFeed?.enabled, isDemoMode, user]);
+  }, [isDemoMode, jarvisFeed?.enabled, user]);
 
-  const syncAppleCalendarFeedNow = useCallback(async (): Promise<{
+  const syncJarvisNow = useCallback(async (): Promise<{
     ok: boolean;
+    imported?: number;
     error?: string;
   }> => {
     if (!user || isDemoMode) {
@@ -651,17 +960,18 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) {
       return { ok: false, error: "Supabase environment variables are missing." };
     }
+    const imported = await processJarvisInbox(user.id);
     const localPayload = extractPayload(usePlannerStore.getState());
-    const res = await upsertCalendarFeed(supabase, user.id, localPayload, {
+    const res = await upsertJarvisFeed(supabase, user.id, localPayload, {
       enabled: true,
-      feedToken: calendarFeed?.feedToken,
+      feedToken: jarvisFeed?.feedToken,
     });
     if (res.error || !res.data) {
-      return { ok: false, error: res.error ?? "Failed to sync feed." };
+      return { ok: false, error: res.error ?? "Failed to sync Jarvis feed." };
     }
-    setCalendarFeed(res.data);
-    return { ok: true };
-  }, [calendarFeed?.feedToken, isDemoMode, user]);
+    setJarvisFeed(res.data);
+    return { ok: true, imported };
+  }, [isDemoMode, jarvisFeed?.feedToken, processJarvisInbox, user]);
 
   const updateSummaryPrefs = async (patch: Partial<SummaryPreferences>) => {
     const next: SummaryPreferences = {
@@ -705,12 +1015,23 @@ export function CloudSyncProvider({ children }: { children: React.ReactNode }) {
         unlockCloudWithPassphrase,
         disableE2eePassphrase,
         mergeCloudAndLocal,
-        calendarFeed,
+        googleCalendarConnected,
+        googleCalendarAutoSync,
+        googleCalendarTarget,
+        lastGoogleSyncAt,
+        setGoogleCalendarAutoSync,
+        setGoogleCalendarTarget,
         calendarModalOpen,
         setCalendarModalOpen,
-        toggleAppleCalendarFeed,
-        regenerateAppleCalendarToken,
-        syncAppleCalendarFeedNow,
+        signInWithGoogle,
+        syncGoogleCalendarNow,
+        disconnectGoogleCalendar,
+        jarvisFeed,
+        jarvisModalOpen,
+        setJarvisModalOpen,
+        toggleJarvisFeed,
+        regenerateJarvisToken,
+        syncJarvisNow,
         summaryPrefs,
         cloudModalOpen,
         setCloudModalOpen,
