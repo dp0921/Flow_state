@@ -87,6 +87,7 @@ export function AppShell() {
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [taskModalDate, setTaskModalDate] = useState<string | null>(null);
+  const [taskModalTime, setTaskModalTime] = useState<string | undefined>(undefined);
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [focusMinutes, setFocusMinutes] = useState<number | undefined>(
     undefined
@@ -177,8 +178,9 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const openTaskModalForDate = (date?: string) => {
+  const openTaskModalForDate = (date?: string, time?: string) => {
     setTaskModalDate(date ?? planner.selectedDate);
+    setTaskModalTime(time);
     setNewTaskOpen(true);
   };
 
@@ -200,7 +202,9 @@ export function AppShell() {
         );
       case "calendar":
         return (
-          <CalendarView onQuickAddTask={(date) => openTaskModalForDate(date)} />
+          <CalendarView
+            onQuickAddTask={(date, time) => openTaskModalForDate(date, time)}
+          />
         );
       case "habits":
         return <HabitsView />;
@@ -318,6 +322,7 @@ export function AppShell() {
         <NewTaskModal
           open={newTaskOpen}
           defaultDate={taskModalDate ?? planner.selectedDate}
+          defaultTime={taskModalTime}
           onClose={() => setNewTaskOpen(false)}
           onSaveTask={(input) =>
             planner.addTask({

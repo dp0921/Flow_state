@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 interface NewTaskModalProps {
   open: boolean;
   defaultDate: string;
+  defaultTime?: string;
   onClose: () => void;
   onSaveTask: (input: { title: string; date: string; time?: string }) => void;
 }
@@ -13,16 +14,21 @@ interface NewTaskModalProps {
 export function NewTaskModal({
   open,
   defaultDate,
+  defaultTime,
   onClose,
   onSaveTask,
 }: NewTaskModalProps) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate);
-  const [time, setTime] = useState("09:00");
+  const [time, setTime] = useState(defaultTime ?? "09:00");
 
   useEffect(() => {
     setDate(defaultDate);
   }, [defaultDate]);
+
+  useEffect(() => {
+    if (defaultTime) setTime(defaultTime);
+  }, [defaultTime, open]);
 
   useEffect(() => {
     if (!open) return;
