@@ -16,6 +16,8 @@ export interface CalendarDisplayEvent {
   date: string; // YYYY-MM-DD
   time?: string; // HH:mm
   durationMinutes: number;
+  location?: string;
+  description?: string;
   category: PlannerCategory;
   colorHex: string;
   completed: boolean;
@@ -64,7 +66,9 @@ export function buildCalendarDisplayEvents(input: {
       title: t.title,
       date: t.date,
       time: t.time,
-      durationMinutes: 45,
+      durationMinutes: t.durationMinutes ?? 45,
+      location: t.location,
+      description: t.description,
       category: cat,
       colorHex: colors[cat] ?? DEFAULT_CATEGORY_COLORS.personal,
       completed: t.completed,
@@ -83,12 +87,14 @@ export function buildCalendarDisplayEvents(input: {
         sourceKind: "block",
         title: b.title,
         date: b.date,
-        time: b.time,
-        durationMinutes: 60,
+        time: b.allDay ? undefined : b.time,
+        durationMinutes: b.durationMinutes ?? 60,
+        location: b.location,
+        description: b.description,
         category: cat,
         colorHex: colors[cat] ?? DEFAULT_CATEGORY_COLORS.work,
         completed: b.completed,
-        isAllDay: false,
+        isAllDay: Boolean(b.allDay),
       });
     }
   }

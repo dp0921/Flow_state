@@ -201,11 +201,7 @@ export function AppShell() {
           />
         );
       case "calendar":
-        return (
-          <CalendarView
-            onQuickAddTask={(date, time) => openTaskModalForDate(date, time)}
-          />
-        );
+        return <CalendarView />;
       case "habits":
         return <HabitsView />;
       case "goals":

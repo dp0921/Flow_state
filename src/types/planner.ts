@@ -31,6 +31,9 @@ export interface Task {
   title: string;
   date: string; // Local YYYY-MM-DD
   time?: string; // HH:mm
+  durationMinutes?: number;
+  location?: string;
+  description?: string;
   completed: boolean;
   projectId?: string;
   category?: PlannerCategory;
@@ -129,6 +132,10 @@ export interface ScheduleBlock {
   id: string;
   date: string; // Local YYYY-MM-DD
   time: string; // HH:mm
+  durationMinutes?: number;
+  allDay?: boolean;
+  location?: string;
+  description?: string;
   title: string;
   category: PlannerCategory;
   completed: boolean;

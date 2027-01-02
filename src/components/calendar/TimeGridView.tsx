@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, format, startOfWeek } from "date-fns";
-import { Check, Clock, Plus, Trash2, X } from "lucide-react";
+import { Check, Clock, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
 import { parseLocalDateKey, toLocalDateKey } from "@/lib/date";
 import { CalendarDisplayEvent } from "@/components/calendar/calendarEventTypes";
 
@@ -39,7 +39,8 @@ interface TimeGridViewProps {
   selectedDate: string;
   events: CalendarDisplayEvent[];
   onSelectDate: (date: string) => void;
-  onQuickAdd: (date: string, time?: string) => void;
+  onQuickAdd: (date: string, startTime?: string, endTime?: string) => void;
+  onEditEvent: (ev: CalendarDisplayEvent) => void;
   onToggleEvent: (ev: CalendarDisplayEvent) => void;
   onUpdateEventSchedule: (
     ev: CalendarDisplayEvent,
@@ -50,8 +51,8 @@ interface TimeGridViewProps {
 }
 
 /**
- * Google Calendar-style 24-hour Day & Week Time Grid with live current-time
- * hairline, all-day strip, drag-to-reschedule slots, and quick event popover.
+ * Google Calendar-style 24-hour Day & Week Time Grid with drag-to-create time
+ * range selection, live current-time hairline, drag-to-reschedule, and event popover.
  */
 export function TimeGridView({
   mode,
@@ -59,6 +60,7 @@ export function TimeGridView({
   events,
   onSelectDate,
   onQuickAdd,
+  onEditEvent,
   onToggleEvent,
   onUpdateEventSchedule,
   onDeleteEvent,
@@ -70,8 +72,12 @@ export function TimeGridView({
     null
   );
   const [hoverSlot, setHoverSlot] = useState<string | null>(null);
+  const [dragRange, setDragRange] = useState<{
+    dateKey: string;
+    startHour: number;
+    endHour: number;
+  } | null>(null);
 
-  // Sync live time indicator strictly inside useEffect (cacheComponents-safe)
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
@@ -83,7 +89,6 @@ export function TimeGridView({
     return () => window.clearInterval(id);
   }, []);
 
-  // Scroll to ~07:00 on initial mount like Google Calendar
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 7 * HOUR_HEIGHT - 16;
@@ -133,8 +138,27 @@ export function TimeGridView({
     }
   };
 
+  const commitDragRange = () => {
+    if (!dragRange) return;
+    const minH = Math.min(dragRange.startHour, dragRange.endHour);
+    const maxH = Math.min(
+      23,
+      Math.max(dragRange.startHour, dragRange.endHour) + 1
+    );
+    const startStr = `${String(minH).padStart(2, "0")}:00`;
+    const endStr = `${String(maxH).padStart(2, "0")}:00`;
+    const dateKey = dragRange.dateKey;
+    setDragRange(null);
+    onQuickAdd(dateKey, startStr, endStr);
+  };
+
   return (
-    <div className="obsidian-glass relative flex flex-col overflow-hidden rounded-2xl">
+    <div
+      className="obsidian-glass relative flex flex-col overflow-hidden rounded-2xl"
+      onPointerUp={() => {
+        if (dragRange) commitDragRange();
+      }}
+    >
       {/* Sticky Google Calendar Day Header Row */}
       <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-card)]/85">
         <div
@@ -231,7 +255,7 @@ export function TimeGridView({
       {/* Scrollable 24-Hour Time Grid */}
       <div
         ref={scrollRef}
-        className="relative h-[540px] overflow-y-auto overflow-x-auto bg-[var(--bg-input)]/45"
+        className="relative h-[540px] select-none overflow-y-auto overflow-x-auto bg-[var(--bg-input)]/45"
       >
         <div
           className={`relative grid min-w-[340px] ${
@@ -263,12 +287,43 @@ export function TimeGridView({
             );
             const isTodayCol = todayKey !== null && day.key === todayKey;
 
+            const activeDragForDay =
+              dragRange && dragRange.dateKey === day.key
+                ? {
+                    minH: Math.min(dragRange.startHour, dragRange.endHour),
+                    maxH: Math.min(
+                      23,
+                      Math.max(dragRange.startHour, dragRange.endHour) + 1
+                    ),
+                  }
+                : null;
+
             return (
               <div
                 key={`col-${day.key}`}
                 className="relative border-l border-[var(--border-subtle)]"
               >
-                {/* Hourly Interactive Grid Slots */}
+                {/* Drag-to-Create Selection Preview Ghost */}
+                {activeDragForDay && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      top: activeDragForDay.minH * HOUR_HEIGHT + 1,
+                      height:
+                        (activeDragForDay.maxH - activeDragForDay.minH) *
+                          HOUR_HEIGHT -
+                        2,
+                    }}
+                    className="pointer-events-none absolute right-1 left-1 z-30 rounded-lg border border-[#1a73e8] bg-[#1a73e8]/30 px-2 py-1 text-[10.5px] font-semibold text-white shadow-lg"
+                  >
+                    New event ·{" "}
+                    {`${String(activeDragForDay.minH).padStart(2, "0")}:00 – ${String(
+                      activeDragForDay.maxH
+                    ).padStart(2, "0")}:00`}
+                  </div>
+                )}
+
+                {/* Hourly Interactive Grid Slots (Click or Vertical Drag to Create) */}
                 {HOURS.map((h) => {
                   const slotKey = `${day.key}-${h}`;
                   const isHovered = hoverSlot === slotKey;
@@ -279,11 +334,27 @@ export function TimeGridView({
                       role="button"
                       tabIndex={0}
                       aria-label={`Add event on ${day.key} at ${hourStr}`}
-                      onClick={() => onQuickAdd(day.key, hourStr)}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        setDragRange({
+                          dateKey: day.key,
+                          startHour: h,
+                          endHour: h,
+                        });
+                      }}
+                      onPointerEnter={() => {
+                        if (dragRange && dragRange.dateKey === day.key) {
+                          setDragRange({ ...dragRange, endHour: h });
+                        }
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          onQuickAdd(day.key, hourStr);
+                          onQuickAdd(
+                            day.key,
+                            hourStr,
+                            `${String(Math.min(23, h + 1)).padStart(2, "0")}:00`
+                          );
                         }
                       }}
                       onDragOver={(e) => {
@@ -295,11 +366,10 @@ export function TimeGridView({
                       }}
                       onDrop={(e) => handleDropSlot(e, day.key, h)}
                       style={{ height: HOUR_HEIGHT }}
-                      className={`group relative border-b border-[var(--border-subtle)]/75 transition-colors hover:bg-white/[0.04] ${
+                      className={`group relative cursor-crosshair border-b border-[var(--border-subtle)]/75 transition-colors hover:bg-white/[0.04] ${
                         isHovered ? "bg-[var(--accent-primary)]/20" : ""
                       }`}
                     >
-                      {/* Half-hour faint guideline */}
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute right-0 left-0 top-1/2 border-t border-dashed border-white/[0.04]"
@@ -334,12 +404,9 @@ export function TimeGridView({
                     28,
                     Math.round((ev.durationMinutes / 60) * HOUR_HEIGHT) - 2
                   );
-                  // Handle simultaneous overlaps cleanly
                   const overlaps = timedEvents.filter(
                     (other) =>
-                      Math.abs(
-                        timeToMinutes(other.time) - startMin
-                      ) < 35
+                      Math.abs(timeToMinutes(other.time) - startMin) < 35
                   );
                   const overlapIdx = overlaps.findIndex((o) => o.id === ev.id);
                   const widthPct =
@@ -352,6 +419,7 @@ export function TimeGridView({
                       key={ev.id}
                       type="button"
                       draggable={ev.sourceKind !== "goal"}
+                      onPointerDown={(e) => e.stopPropagation()}
                       onDragStart={(e) => {
                         e.stopPropagation();
                         e.dataTransfer.setData(
@@ -432,6 +500,17 @@ export function TimeGridView({
                         : " · All day"}
                     </span>
                   </p>
+                  {activePopover.location && (
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                      <MapPin className="h-3 w-3 shrink-0 text-[var(--accent-soft)]" />
+                      <span className="truncate">{activePopover.location}</span>
+                    </p>
+                  )}
+                  {activePopover.description && (
+                    <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+                      {activePopover.description}
+                    </p>
+                  )}
                 </div>
               </div>
               <button
@@ -484,19 +563,33 @@ export function TimeGridView({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               {activePopover.sourceKind !== "goal" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onToggleEvent(activePopover);
-                    setActivePopover(null);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  {activePopover.completed ? "Mark open" : "Mark completed"}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleEvent(activePopover);
+                      setActivePopover(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-primary-hover)]"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    {activePopover.completed ? "Mark open" : "Complete"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const ev = activePopover;
+                      setActivePopover(null);
+                      onEditEvent(ev);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-strong)] bg-white/5 px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-white/10"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Edit
+                  </button>
+                </div>
               ) : (
                 <span className="text-xs text-[var(--text-muted)]">
                   Goal milestone
@@ -510,10 +603,10 @@ export function TimeGridView({
                     onDeleteEvent(activePopover);
                     setActivePopover(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-200 hover:bg-rose-500/20"
+                  aria-label="Delete event"
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/10 px-2.5 py-2 text-xs font-medium text-rose-200 hover:bg-rose-500/20"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Delete
                 </button>
               )}
             </div>

@@ -157,6 +157,7 @@ export async function POST(req: NextRequest) {
     const payload = {
       summary: ev.summary,
       description: ev.description,
+      ...(ev.location ? { location: ev.location } : {}),
       start: ev.start,
       end: ev.end,
       extendedProperties: ev.extendedProperties,

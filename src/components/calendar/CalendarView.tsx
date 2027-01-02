@@ -7,14 +7,20 @@ import {
   ChevronLeft,
   ChevronRight,
   PanelLeft,
+  Plus,
   Search,
 } from "lucide-react";
 import { PlannerCategory } from "@/config/app";
-import { parseLocalDateKey, toLocalDateKey } from "@/lib/date";
+import { parseLocalDateKey, shiftDateKey, toLocalDateKey } from "@/lib/date";
 import { useActiveYear } from "@/store/ActiveYearContext";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
+import {
+  CalendarEventComposerPayload,
+  CalendarEventModal,
+  RepeatFrequency,
+} from "@/components/calendar/CalendarEventModal";
 import {
   buildCalendarDisplayEvents,
   CalendarDisplayEvent,
@@ -26,10 +32,6 @@ import { TimeGridView } from "@/components/calendar/TimeGridView";
 
 type CalendarViewMode = "day" | "week" | "month" | "schedule";
 
-interface CalendarViewProps {
-  onQuickAddTask: (date: string, time?: string) => void;
-}
-
 const ALL_CATEGORIES: PlannerCategory[] = [
   "work",
   "fitness",
@@ -38,7 +40,25 @@ const ALL_CATEGORIES: PlannerCategory[] = [
   "personal",
 ];
 
-export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
+function expandRepeatDates(startDate: string, repeat: RepeatFrequency): string[] {
+  if (repeat === "none") return [startDate];
+  if (repeat === "daily") {
+    return Array.from({ length: 7 }, (_, i) => shiftDateKey(startDate, i));
+  }
+  if (repeat === "weekly") {
+    return Array.from({ length: 4 }, (_, i) => shiftDateKey(startDate, i * 7));
+  }
+  // weekdays across 14 days
+  const out: string[] = [];
+  for (let i = 0; i < 14; i++) {
+    const dk = shiftDateKey(startDate, i);
+    const day = parseLocalDateKey(dk).getDay();
+    if (day !== 0 && day !== 6) out.push(dk);
+  }
+  return out.length > 0 ? out : [startDate];
+}
+
+export function CalendarView() {
   const planner = useActivePlanner();
   const { setActiveYear } = useActiveYear();
   const { googleCalendarConnected, setCalendarModalOpen } = useCloudSync();
@@ -52,6 +72,39 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
   >(() => new Set(ALL_CATEGORIES));
   const [showBlocks, setShowBlocks] = useState(true);
   const [showGoals, setShowGoals] = useState(true);
+
+  // Google Calendar Event Composer Modal state
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerDate, setComposerDate] = useState<string>(planner.selectedDate);
+  const [composerStartTime, setComposerStartTime] = useState<string | undefined>(
+    undefined
+  );
+  const [composerEndTime, setComposerEndTime] = useState<string | undefined>(
+    undefined
+  );
+  const [editingEvent, setEditingEvent] = useState<CalendarDisplayEvent | null>(
+    null
+  );
+
+  const openCreateModal = (
+    date: string,
+    startTime?: string,
+    endTime?: string
+  ) => {
+    setEditingEvent(null);
+    setComposerDate(date);
+    setComposerStartTime(startTime);
+    setComposerEndTime(endTime);
+    setComposerOpen(true);
+  };
+
+  const openEditModal = (ev: CalendarDisplayEvent) => {
+    setEditingEvent(ev);
+    setComposerDate(ev.date);
+    setComposerStartTime(ev.time);
+    setComposerEndTime(undefined);
+    setComposerOpen(true);
+  };
 
   const anchor = parseLocalDateKey(planner.selectedDate);
 
@@ -132,20 +185,10 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
         ...(nextTime ? { time: nextTime } : {}),
       });
     } else if (ev.sourceKind === "block") {
-      // Schedule blocks live by id; recreate/shift cleanly via delete+add if date/time moved
-      const existing = (planner.scheduleBlocks ?? []).find(
-        (b) => b.id === ev.rawId
-      );
-      if (existing) {
-        planner.deleteScheduleBlock(existing.id);
-        planner.addScheduleBlock({
-          title: existing.title,
-          date: nextDate,
-          time: nextTime ?? existing.time,
-          category: existing.category,
-          completed: existing.completed,
-        });
-      }
+      planner.updateScheduleBlock(ev.rawId, {
+        date: nextDate,
+        ...(nextTime ? { time: nextTime } : {}),
+      });
     }
   };
 
@@ -156,6 +199,63 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
       runWithUndo(`Removed "${ev.title}"`, () =>
         planner.deleteScheduleBlock(ev.rawId)
       );
+    }
+  };
+
+  const handleSaveComposer = (data: CalendarEventComposerPayload) => {
+    if (editingEvent) {
+      if (editingEvent.sourceKind === "task") {
+        planner.updateTask(editingEvent.rawId, {
+          title: data.title,
+          date: data.date,
+          time: data.allDay ? undefined : data.startTime,
+          durationMinutes: data.allDay ? undefined : data.durationMinutes,
+          category: data.category,
+          location: data.location,
+          description: data.description,
+        });
+      } else if (editingEvent.sourceKind === "block") {
+        planner.updateScheduleBlock(editingEvent.rawId, {
+          title: data.title,
+          date: data.date,
+          time: data.allDay ? "00:00" : data.startTime,
+          durationMinutes: data.allDay ? undefined : data.durationMinutes,
+          allDay: data.allDay,
+          category: data.category,
+          location: data.location,
+          description: data.description,
+        });
+      }
+      return;
+    }
+
+    const dates = expandRepeatDates(data.date, data.repeat);
+    for (const dk of dates) {
+      if (data.kind === "task") {
+        planner.addTask({
+          title: data.title,
+          date: dk,
+          time: data.allDay ? undefined : data.startTime,
+          durationMinutes: data.allDay ? undefined : data.durationMinutes,
+          completed: false,
+          category: data.category,
+          priority: 2,
+          location: data.location,
+          description: data.description,
+        });
+      } else {
+        planner.addScheduleBlock({
+          title: data.title,
+          date: dk,
+          time: data.allDay ? "00:00" : data.startTime,
+          durationMinutes: data.allDay ? undefined : data.durationMinutes,
+          allDay: data.allDay,
+          category: data.category,
+          completed: false,
+          location: data.location,
+          description: data.description,
+        });
+      }
     }
   };
 
@@ -173,6 +273,17 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
           >
             <PanelLeft className="h-4 w-4" />
           </button>
+
+          {!sidebarOpen && (
+            <button
+              type="button"
+              onClick={() => openCreateModal(planner.selectedDate)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a73e8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1557b0]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Create</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -273,7 +384,7 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
           <MiniCalendarSidebar
             selectedDate={planner.selectedDate}
             onSelectDate={planner.setSelectedDate}
-            onCreateEvent={() => onQuickAddTask(planner.selectedDate)}
+            onCreateEvent={() => openCreateModal(planner.selectedDate)}
             events={displayEvents}
             categoryColors={planner.settings.categoryColors}
             enabledCategories={enabledCategories}
@@ -292,7 +403,8 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
               selectedDate={planner.selectedDate}
               events={displayEvents}
               onSelectDate={planner.setSelectedDate}
-              onQuickAdd={onQuickAddTask}
+              onQuickAdd={openCreateModal}
+              onEditEvent={openEditModal}
               onToggleEvent={handleToggleEvent}
               onUpdateEventSchedule={handleUpdateEventSchedule}
               onDeleteEvent={handleDeleteEvent}
@@ -302,8 +414,8 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
               selectedDate={planner.selectedDate}
               events={displayEvents}
               onSelectDate={planner.setSelectedDate}
-              onQuickAdd={(date) => onQuickAddTask(date)}
-              onToggleEvent={handleToggleEvent}
+              onQuickAdd={(date) => openCreateModal(date)}
+              onToggleEvent={openEditModal}
               onMoveEventDate={(ev, nextDate) =>
                 handleUpdateEventSchedule(ev, nextDate, ev.time)
               }
@@ -313,12 +425,25 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
               selectedDate={planner.selectedDate}
               events={displayEvents}
               onSelectDate={planner.setSelectedDate}
-              onQuickAdd={(date) => onQuickAddTask(date)}
+              onQuickAdd={(date) => openCreateModal(date)}
               onToggleEvent={handleToggleEvent}
             />
           )}
         </div>
       </div>
+
+      {/* Google Calendar-style Event & Task Composer Modal */}
+      <CalendarEventModal
+        open={composerOpen}
+        initialDate={composerDate}
+        initialStartTime={composerStartTime}
+        initialEndTime={composerEndTime}
+        editingEvent={editingEvent}
+        categoryColors={planner.settings.categoryColors}
+        onClose={() => setComposerOpen(false)}
+        onSave={handleSaveComposer}
+        onDelete={handleDeleteEvent}
+      />
     </div>
   );
 }

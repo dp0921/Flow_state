@@ -5,6 +5,7 @@ export interface GoogleCalendarEventInput {
   flowStateId: string;
   summary: string;
   description: string;
+  location?: string;
   start: { date: string } | { dateTime: string; timeZone: string };
   end: { date: string } | { dateTime: string; timeZone: string };
   extendedProperties: {
@@ -81,7 +82,12 @@ export function buildGoogleCalendarEvents(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(task.date)) continue;
 
     const range = task.time
-      ? buildTimedRange(task.date, task.time, 30, timeZone)
+      ? buildTimedRange(
+          task.date,
+          task.time,
+          task.durationMinutes ?? 30,
+          timeZone
+        )
       : null;
     const flowStateId = `task:${task.id}`;
 
@@ -89,6 +95,7 @@ export function buildGoogleCalendarEvents(
       flowStateId,
       summary: `${task.completed ? "✓ " : ""}${task.title}`,
       description: [
+        task.description || null,
         `Category: ${task.category ?? "personal"}`,
         task.topThree ? "Top 3 Priority" : null,
         `Status: ${task.completed ? "Completed" : "Open"}`,
@@ -96,6 +103,7 @@ export function buildGoogleCalendarEvents(
       ]
         .filter(Boolean)
         .join(" · "),
+      ...(task.location ? { location: task.location } : {}),
       start: range ? range.start : { date: task.date },
       end: range ? range.end : { date: nextDayIso(task.date) },
       extendedProperties: {
@@ -110,16 +118,30 @@ export function buildGoogleCalendarEvents(
   for (const block of payload.scheduleBlocks ?? []) {
     if (!includeCompleted && block.completed) continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(block.date)) continue;
-    const range = buildTimedRange(block.date, block.time, 60, timeZone);
-    if (!range) continue;
+    const range = block.allDay
+      ? null
+      : buildTimedRange(
+          block.date,
+          block.time,
+          block.durationMinutes ?? 60,
+          timeZone
+        );
+    if (!block.allDay && !range) continue;
 
     const flowStateId = `block:${block.id}`;
     events.push({
       flowStateId,
       summary: `${block.completed ? "✓ " : "⏱ "}${block.title}`,
-      description: `Time block (${block.category}) · Synced from flow_state`,
-      start: range.start,
-      end: range.end,
+      description: [
+        block.description || null,
+        `Time block (${block.category})`,
+        "Synced from flow_state",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      ...(block.location ? { location: block.location } : {}),
+      start: range ? range.start : { date: block.date },
+      end: range ? range.end : { date: nextDayIso(block.date) },
       extendedProperties: {
         private: {
           flowStateSource: "flow_state",

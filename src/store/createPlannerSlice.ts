@@ -82,6 +82,10 @@ export interface PlannerStoreState extends PlannerDataPayload {
 
   // Extended interactive modules from PDF blueprint
   addScheduleBlock: (input: Omit<ScheduleBlock, "id">) => void;
+  updateScheduleBlock: (
+    id: string,
+    patch: Partial<Omit<ScheduleBlock, "id">>
+  ) => void;
   toggleScheduleBlock: (id: string) => void;
   deleteScheduleBlock: (id: string) => void;
 
@@ -563,6 +567,13 @@ export function createPlannerSlice(
           ...(s.scheduleBlocks ?? []),
           { ...input, id: makeId("sb") },
         ].sort((a, b) => a.time.localeCompare(b.time)),
+      })),
+
+    updateScheduleBlock: (id, patch) =>
+      commit((s) => ({
+        scheduleBlocks: (s.scheduleBlocks ?? [])
+          .map((b) => (b.id === id ? { ...b, ...patch } : b))
+          .sort((a, b) => a.time.localeCompare(b.time)),
       })),
 
     toggleScheduleBlock: (id) =>
