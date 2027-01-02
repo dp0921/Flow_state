@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { motion } from "motion/react";
 import {
   BookOpen,
   Bot,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { LanguageCode, NAV_ITEMS, NavRouteId } from "@/config/app";
 import { getDictionary } from "@/lib/i18n";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const ICON_MAP: Record<NavRouteId, React.ComponentType<{ className?: string }>> = {
@@ -112,20 +114,28 @@ export function Sidebar({
                           type="button"
                           onClick={() => handleSelect(item.id)}
                           aria-current={isActive ? "page" : undefined}
-                          className={`group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                          className={`group relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium transition-colors ${
                             isActive
-                              ? "bg-white/10 text-[var(--text-primary)] shadow-xs ring-1 ring-white/10"
+                              ? "text-[var(--text-primary)]"
                               : "text-[var(--text-secondary)] hover:bg-white/5 hover:text-[var(--text-primary)]"
                           }`}
                         >
+                          {isActive && (
+                            <motion.span
+                              layoutId="sidebar-active-capsule"
+                              transition={SPATIAL_SPRING}
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-xl border border-amber-300/25 bg-gradient-to-br from-amber-400/20 via-[var(--accent-primary)]/20 to-white/[0.06] shadow-[0_6px_18px_-6px_rgba(217,142,74,0.45),inset_0_1px_0_rgba(255,255,255,0.28)]"
+                            />
+                          )}
                           <Icon
-                            className={`h-4 w-4 shrink-0 transition-colors ${
+                            className={`relative z-10 h-4 w-4 shrink-0 transition-colors ${
                               isActive
-                                ? "text-[var(--accent-soft)]"
+                                ? "text-[var(--accent-soft)] drop-shadow-[0_0_8px_rgba(217,142,74,0.45)]"
                                 : "text-[var(--text-muted)] group-hover:text-[var(--text-secondary)]"
                             }`}
                           />
-                          <span>{dict.nav[item.id] ?? item.label}</span>
+                          <span className="relative z-10">{dict.nav[item.id] ?? item.label}</span>
                         </button>
                       </li>
                     );

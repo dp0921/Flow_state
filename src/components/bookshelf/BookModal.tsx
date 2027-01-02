@@ -114,22 +114,43 @@ export function BookModal({
           </div>
 
           <div>
-            <label
-              htmlFor="book-progress-input"
-              className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              Progress ({progress}%)
-            </label>
-            <input
-              id="book-progress-input"
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={progress}
-              onChange={(e) => setProgress(Number(e.target.value))}
-              className="h-2 w-full cursor-pointer accent-[var(--accent-soft)]"
-            />
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="book-progress-input"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Ribbon Bookmark Progress
+              </label>
+              <span className="tabular-nums text-xs font-semibold text-amber-200">
+                {progress}%
+              </span>
+            </div>
+            {/* 3D Ribbon Bookmark Scrubber */}
+            <div className="relative h-6 rounded-xl border border-white/12 bg-[var(--bg-input)] px-1 flex items-center shadow-[inset_0_2px_6px_rgba(0,0,0,0.45)]">
+              <div
+                className="h-2.5 rounded-full transition-all"
+                style={{
+                  width: `${progress}%`,
+                  background: `linear-gradient(90deg, ${spineColor} 0%, #fbbf24 100%)`,
+                  boxShadow: "0 0 12px rgba(251,191,36,0.35)",
+                }}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 w-3 -translate-x-1/2 rounded-b-sm bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 shadow-[0_4px_10px_rgba(251,191,36,0.55)] transition-all"
+                style={{ left: `${Math.max(4, Math.min(96, progress))}%` }}
+              />
+              <input
+                id="book-progress-input"
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={progress}
+                onChange={(e) => setProgress(Number(e.target.value))}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+            </div>
           </div>
 
           {!book && (

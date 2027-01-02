@@ -18,6 +18,7 @@ import { guessCategory } from "@/lib/assistant";
 import { shiftDateKey } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
+import { useCircadian } from "@/store/CircadianContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import {
   getDefaultOverviewLayout,
@@ -70,6 +71,7 @@ export function OverviewView({
   focusMinutes,
 }: OverviewViewProps) {
   const planner = useActivePlanner();
+  const { focusDimActive } = useCircadian();
   const { isDemoMode, enterDemoMode, exitDemoMode } = usePlannerMode();
   const { runWithUndo } = useUndoToast();
   const [taskFilter, setTaskFilter] = useState<"all" | "active" | "done">("all");
@@ -482,7 +484,7 @@ export function OverviewView({
 
       case "quick_tasks":
         return (
-          <section className="flex h-full flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+          <section className="obsidian-glass flex h-full flex-col justify-between rounded-2xl p-4 md:p-5">
             <div>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -634,19 +636,30 @@ export function OverviewView({
           />
         );
 
-      case "sleep_tracker":
+      case "sleep_tracker": {
+        const sleepHistory = Array.from({ length: 7 }, (_, i) => {
+          const dateKey = shiftDateKey(planner.selectedDate, -(6 - i));
+          const row = planner.wellnessDays.find((w) => w.date === dateKey);
+          return {
+            date: dateKey,
+            hours: row?.sleepHours ?? (dateKey === planner.selectedDate ? wellness.sleepHours : 0),
+          };
+        });
         return (
           <SleepWidget
             sleepHours={wellness.sleepHours}
             onChangeHours={(next) =>
               planner.setSleepHours(planner.selectedDate, next)
             }
+            historyDays={sleepHistory}
+            onOpenBreathe={() => onNavigate("wellness")}
           />
         );
+      }
 
       case "mood_energy":
         return (
-          <section className="flex h-full flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+          <section className="obsidian-glass flex h-full flex-col justify-between rounded-2xl p-4 md:p-5">
             <div>
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-heading text-xl text-[var(--text-primary)]">
@@ -812,7 +825,11 @@ export function OverviewView({
               if (customizeOpen) handleWidgetDrop(widgetId);
             }}
             onDragEnd={() => setDragWidgetId(null)}
-            className={`${WIDGET_COL_CLASS[widgetId]} ${
+            className={`${WIDGET_COL_CLASS[widgetId]} transition-opacity duration-700 ${
+              focusDimActive && widgetId !== "focus_timer" && widgetId !== "habit_garden"
+                ? "opacity-45 hover:opacity-100"
+                : "opacity-100"
+            } ${
               customizeOpen
                 ? "rounded-2xl ring-1 ring-dashed ring-[var(--accent-soft)]/45"
                 : ""

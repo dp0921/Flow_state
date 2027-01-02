@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   Activity,
-  Bot,
   CheckCircle2,
   ImagePlus,
   Loader2,
@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { NavRouteId } from "@/config/app";
+import { SPATIAL_SPRING, TACTILE_SPRING } from "@/lib/spatial/springs";
 import {
   InlineImagePayload,
   routeAssistantInput,
@@ -62,6 +63,7 @@ export function AssistantPanel({
   compact = false,
 }: AssistantPanelProps) {
   const planner = useActivePlanner();
+  const prefersReduced = useReducedMotion();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [batchCards, setBatchCards] = useState<AssistantBatchCard[]>([]);
@@ -232,8 +234,33 @@ export function AssistantPanel({
       {/* Header / Privacy & Context Pills */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
         <div>
-          <div className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-[var(--accent-soft)]" />
+          <div className="flex items-center gap-2.5">
+            {/* Living 3D liquid-amber orb emblem */}
+            <motion.span
+              aria-hidden="true"
+              animate={
+                prefersReduced
+                  ? undefined
+                  : busy || listening
+                  ? { scale: [1, 1.18, 1], filter: ["brightness(1)", "brightness(1.35)", "brightness(1)"] }
+                  : { scale: 1 }
+              }
+              transition={
+                busy || listening
+                  ? { repeat: Infinity, duration: 1.2, ease: "easeInOut" }
+                  : SPATIAL_SPRING
+              }
+              className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full shadow-[0_0_20px_rgba(245,158,11,0.55),inset_0_2px_4px_rgba(255,255,255,0.55)] ${
+                prefersReduced ? "" : "liquid-orb-morph"
+              }`}
+              style={{
+                background: listening
+                  ? "radial-gradient(circle at 35% 30%, #fef08a 0%, #ef4444 55%, #7c2d12 100%)"
+                  : "radial-gradient(circle at 35% 30%, #fef3c7 0%, #f59e0b 52%, #b45309 100%)",
+              }}
+            >
+              <span className="h-2 w-2 rounded-full bg-white/80 blur-[1px]" />
+            </motion.span>
             <h2 className="font-heading text-xl text-[var(--text-primary)]">
               Hybrid AI Assistant
             </h2>
@@ -359,23 +386,26 @@ export function AssistantPanel({
           compact ? "min-h-[180px]" : "max-h-[380px] min-h-[240px]"
         }`}
       >
-        {messages.map((msg) => {
+        {messages.map((msg, idx) => {
           const isUser = msg.role === "user";
           return (
-            <div
+            <motion.div
               key={msg.id}
+              initial={prefersReduced ? false : { opacity: 0, y: 10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ ...SPATIAL_SPRING, delay: prefersReduced ? 0 : Math.min(0.18, idx * 0.02) }}
               className={`flex ${isUser ? "justify-end" : "justify-start"}`}
             >
               <div
                 className={`max-w-[88%] whitespace-pre-line rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
                   isUser
-                    ? "bg-[var(--accent-primary)] font-medium text-white"
+                    ? "bg-[var(--accent-primary)] font-medium text-white shadow-[0_6px_16px_-6px_rgba(67,98,195,0.65)]"
                     : "border border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-primary)]"
                 }`}
               >
                 {msg.text}
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>
@@ -383,14 +413,17 @@ export function AssistantPanel({
       {/* Suggestion Chips */}
       <div className="mt-3 flex flex-wrap gap-1.5">
         {dynamicPrompts.map((chip) => (
-          <button
+          <motion.button
             key={chip}
             type="button"
+            whileHover={prefersReduced ? undefined : { y: -2, scale: 1.02 }}
+            whileTap={prefersReduced ? undefined : { scale: 0.95 }}
+            transition={TACTILE_SPRING}
             onClick={() => void handleSend(chip)}
             className="max-w-full truncate rounded-full border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-[10.5px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-soft)] hover:text-[var(--text-primary)]"
           >
             {chip}
-          </button>
+          </motion.button>
         ))}
       </div>
 

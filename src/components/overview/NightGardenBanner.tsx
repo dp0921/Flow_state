@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { ChevronRight, Pause, Play, RotateCcw, SunMoon, Volume2, VolumeX } from "lucide-react";
 import { LanguageCode } from "@/config/app";
 import { playChime } from "@/lib/audio";
 import { formatBannerDate } from "@/lib/date";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
+import { useCircadian } from "@/store/CircadianContext";
 import { getFlowerColor } from "@/components/habits/HabitFlowerIcon";
 import { Book, Habit } from "@/types/planner";
 
@@ -172,6 +175,20 @@ export function NightGardenBanner({
   showFocusTimer = true,
   showHabitGarden = true,
 }: NightGardenBannerProps) {
+  const prefersReduced = useReducedMotion();
+  const { setPhaseOverride, setFocusDimActive } = useCircadian();
+  const bannerRef = useRef<HTMLElement>(null);
+  const pxRaw = useMotionValue(0);
+  const pyRaw = useMotionValue(0);
+  const px = useSpring(pxRaw, SPATIAL_SPRING);
+  const py = useSpring(pyRaw, SPATIAL_SPRING);
+  const skyShiftX = useTransform(px, (v) => v * 4);
+  const mtnFarX = useTransform(px, (v) => v * -10);
+  const mtnFarY = useTransform(py, (v) => v * -4);
+  const mtnNearX = useTransform(px, (v) => v * -18);
+  const mtnNearY = useTransform(py, (v) => v * -6);
+  const fgX = useTransform(px, (v) => v * -24);
+
   const gardenSlots = habits.slice(0, 6);
   const [greeting, setGreeting] = useState("Good evening");
   const [autoPhase, setAutoPhase] = useState<SkyPhase>("night");
@@ -236,6 +253,16 @@ export function NightGardenBanner({
     }
   }, [focusSeconds, focusRunning, linkedTarget, onFocusComplete]);
 
+  useEffect(() => {
+    setPhaseOverride(skyMode === "auto" ? null : skyMode);
+    return () => setPhaseOverride(null);
+  }, [setPhaseOverride, skyMode]);
+
+  useEffect(() => {
+    setFocusDimActive(focusRunning);
+    return () => setFocusDimActive(false);
+  }, [focusRunning, setFocusDimActive]);
+
   const activePhase: SkyPhase = skyMode === "auto" ? autoPhase : skyMode;
   const sky = SKY_THEMES[activePhase];
   const cabinLit = cabinLampOverride ?? sky.cabinLitDefault;
@@ -254,12 +281,23 @@ export function NightGardenBanner({
 
   return (
     <section
-      className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#101c3a] p-5 md:p-6"
+      ref={bannerRef}
+      onPointerMove={(e) => {
+        if (prefersReduced || !bannerRef.current) return;
+        const rect = bannerRef.current.getBoundingClientRect();
+        pxRaw.set((e.clientX - rect.left) / rect.width - 0.5);
+        pyRaw.set((e.clientY - rect.top) / rect.height - 0.5);
+      }}
+      onPointerLeave={() => {
+        pxRaw.set(0);
+        pyRaw.set(0);
+      }}
+      className="obsidian-glass relative overflow-hidden rounded-2xl bg-[#101c3a] p-5 md:p-6"
       aria-label="Daily overview greeting and time-aware habit garden"
     >
-      {/* Time-Aware Layered SVG Scene */}
+      {/* Time-Aware Multi-Plane 3D Parallax SVG Scene */}
       <svg
-        className="pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500"
+        className="pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-700"
         viewBox="0 0 960 220"
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
@@ -305,30 +343,46 @@ export function NightGardenBanner({
           </g>
         )}
 
-        {/* Sun / Moon + Glow */}
-        <circle
-          cx={sky.celestialX}
-          cy={sky.celestialY}
-          r={sky.celestialR * 2.7}
-          fill="url(#celestial-glow)"
-        />
-        <circle
-          cx={sky.celestialX}
-          cy={sky.celestialY}
-          r={sky.celestialR}
-          fill={sky.celestialFill}
-        />
+        {/* Sun / Moon + Glow (far parallax plane) */}
+        <motion.g style={prefersReduced ? undefined : { x: skyShiftX }}>
+          <circle
+            cx={sky.celestialX}
+            cy={sky.celestialY}
+            r={sky.celestialR * 2.7}
+            fill="url(#celestial-glow)"
+          />
+          <circle
+            cx={sky.celestialX}
+            cy={sky.celestialY}
+            r={sky.celestialR}
+            fill={sky.celestialFill}
+          />
+        </motion.g>
 
-        {/* Mountains */}
-        <path
-          d="M0 145 L140 96 L270 138 L420 88 L560 128 L690 82 L840 126 L960 95 L960 155 L0 155 Z"
+        {/* Mountains (mid parallax planes) */}
+        <motion.path
+          style={prefersReduced ? undefined : { x: mtnFarX, y: mtnFarY }}
+          d="M-30 145 L140 96 L270 138 L420 88 L560 128 L690 82 L840 126 L990 95 L990 155 L-30 155 Z"
           fill={sky.mtnFar}
           opacity="0.88"
         />
-        <path
-          d="M0 150 L185 112 L330 146 L490 104 L650 142 L810 108 L960 140 L960 160 L0 160 Z"
+        <motion.path
+          style={prefersReduced ? undefined : { x: mtnNearX, y: mtnNearY }}
+          d="M-30 150 L185 112 L330 146 L490 104 L650 142 L810 108 L990 140 L990 160 L-30 160 Z"
           fill={sky.mtnNear}
         />
+
+        {/* Drifting lakeside mist */}
+        {!prefersReduced && (
+          <ellipse
+            cx="480"
+            cy="144"
+            rx="310"
+            ry="14"
+            fill="rgba(255,255,255,0.12)"
+            className="spatial-mist"
+          />
+        )}
 
         {/* Reflective lake */}
         <rect x="0" y="146" width="960" height="44" fill="url(#dynamic-lake)" />
@@ -339,6 +393,9 @@ export function NightGardenBanner({
           ry="5.5"
           fill={sky.reflectionFill}
         />
+
+        {/* Foreground shoreline props (near parallax plane) */}
+        <motion.g style={prefersReduced ? undefined : { x: fgX }}>
 
         {/* Sailboat (interactive offset) */}
         <g
@@ -380,6 +437,7 @@ export function NightGardenBanner({
           <polygon points="910,168 932,96 954,168" />
           <polygon points="738,158 750,118 762,158" />
         </g>
+        </motion.g>
 
         <rect x="0" y="182" width="960" height="38" fill={sky.meadowFill} />
       </svg>
@@ -446,7 +504,19 @@ export function NightGardenBanner({
             </button>
 
             {showFocusTimer && (
-              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/65 px-2.5 py-1.5 backdrop-blur-md">
+              <div
+                className={`relative inline-flex flex-wrap items-center gap-1.5 rounded-xl border px-2.5 py-1.5 backdrop-blur-md transition-all duration-500 ${
+                  focusRunning
+                    ? "border-amber-300/50 bg-slate-950/75 shadow-[0_0_28px_rgba(217,142,74,0.42),inset_0_1px_0_rgba(255,255,255,0.24)]"
+                    : "border-white/15 bg-slate-950/65"
+                }`}
+              >
+                {focusRunning && !prefersReduced && (
+                  <span
+                    aria-hidden="true"
+                    className="focus-halo-pulse pointer-events-none absolute -inset-1 -z-10 rounded-2xl bg-amber-400/20 blur-md"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => setFocusRunning((r) => !r)}

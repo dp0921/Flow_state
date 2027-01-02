@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { CategoryColorMap, LanguageCode, NavRouteId } from "@/config/app";
 import { getDictionary } from "@/lib/i18n";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
+import { GlassCard, OdometerNumber } from "@/components/ui/SpatialPrimitives";
 
 interface BalanceDimension {
   key: string;
@@ -21,14 +24,15 @@ interface ZenPebblesCardProps {
 }
 
 /**
- * Interactive stacked balancing zen pebbles SVG (PDF Section 2 Visual Anchor Metric).
- * Each pebble fills and illuminates smoothly based on the aggregate daily balance (0-100%).
+ * 3D sculpted stone pebble cairn with weighted spring bounce, specular
+ * multi-stop lighting, and interactive hover drill-down.
  */
 export function ZenPebblesCard({
   dimensions,
   language = "en",
   onNavigate,
 }: ZenPebblesCardProps) {
+  const prefersReduced = useReducedMotion();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const dict = getDictionary(language);
 
@@ -37,7 +41,6 @@ export function ZenPebblesCard({
   const overallPercent =
     totalCount > 0 ? Math.round((totalDone / totalCount) * 100) : 0;
 
-  // 5 stacked pebbles bottom-to-top: filled threshold 10%, 30%, 50%, 70%, 90%
   const pebbles = [
     {
       idx: 0,
@@ -91,68 +94,120 @@ export function ZenPebblesCard({
     },
   ];
 
-  const activeDim =
-    hoveredIdx !== null ? dimensions[hoveredIdx] : undefined;
+  const activeDim = hoveredIdx !== null ? dimensions[hoveredIdx] : undefined;
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+    <GlassCard
+      glowRgb="217, 142, 74"
+      className="h-full p-4 md:p-5"
+    >
       <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
-        {/* Left: Zen Pebble SVG Stack */}
+        {/* Left: 3D Sculpted Pebble Cairn */}
         <div className="flex flex-col items-center justify-center sm:col-span-5">
           <div className="relative flex items-center justify-center">
             <svg
-              width="168"
-              height="120"
-              viewBox="0 0 160 116"
+              width="174"
+              height="126"
+              viewBox="0 0 160 118"
               fill="none"
               role="img"
               aria-label={`Daily balance ${overallPercent}% stacked zen pebbles`}
             >
-              {/* Soft shadow ground */}
+              <defs>
+                {pebbles.map((p) => (
+                  <radialGradient
+                    key={`grad-${p.idx}`}
+                    id={`pebble-3d-${p.idx}`}
+                    cx="32%"
+                    cy="28%"
+                    r="72%"
+                  >
+                    <stop offset="0%" stopColor="#ffffff" stopOpacity="0.48" />
+                    <stop offset="32%" stopColor={p.color} stopOpacity="0.98" />
+                    <stop offset="100%" stopColor="#0f172a" stopOpacity="0.58" />
+                  </radialGradient>
+                ))}
+                <radialGradient id="pebble-ground-shadow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#000000" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                </radialGradient>
+              </defs>
+
+              {/* Soft occlusion shadow on surface */}
               <ellipse
                 cx="80"
-                cy="108"
-                rx="60"
-                ry="5"
-                fill="currentColor"
-                opacity="0.1"
+                cy="109"
+                rx="62"
+                ry="6"
+                fill="url(#pebble-ground-shadow)"
               />
+
               {pebbles.map((p) => {
                 const active = overallPercent >= p.threshold;
                 const isHovered = hoveredIdx === p.idx;
                 return (
-                  <g
+                  <motion.g
                     key={p.idx}
+                    initial={
+                      prefersReduced
+                        ? false
+                        : { y: -26 - p.idx * 8, opacity: 0 }
+                    }
+                    animate={{
+                      y: isHovered ? -4 : 0,
+                      scale: isHovered ? 1.04 : 1,
+                      opacity: 1,
+                    }}
+                    transition={{
+                      ...SPATIAL_SPRING,
+                      delay: prefersReduced ? 0 : p.idx * 0.06,
+                    }}
                     onMouseEnter={() => setHoveredIdx(p.idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     onClick={() => {
                       const dim = dimensions[p.idx];
                       if (dim && onNavigate) onNavigate(dim.route);
                     }}
-                    className="cursor-pointer transition-transform duration-300"
-                    style={{
-                      transform: isHovered ? "translateY(-2px)" : "translateY(0px)",
-                    }}
+                    className="cursor-pointer"
+                    style={{ transformOrigin: `${p.cx}px ${p.cy}px` }}
                   >
+                    {/* Base underside stone bevel */}
+                    <ellipse
+                      cx={p.cx}
+                      cy={p.cy + 2.2}
+                      rx={p.rx * 0.96}
+                      ry={p.ry * 0.94}
+                      fill={active ? "rgba(0,0,0,0.42)" : "rgba(0,0,0,0.18)"}
+                    />
+                    {/* Main sculpted stone body */}
                     <ellipse
                       cx={p.cx}
                       cy={p.cy}
                       rx={p.rx}
                       ry={p.ry}
-                      fill={active ? p.color : "rgba(148, 163, 184, 0.18)"}
-                      opacity={active ? (isHovered ? 1 : 0.92) : 0.45}
-                      stroke="rgba(255,255,255,0.2)"
-                      strokeWidth={isHovered ? "1.6" : "0.8"}
+                      fill={
+                        active
+                          ? `url(#pebble-3d-${p.idx})`
+                          : "rgba(148, 163, 184, 0.2)"
+                      }
+                      opacity={active ? 1 : 0.48}
+                      stroke={
+                        isHovered
+                          ? "rgba(255,255,255,0.48)"
+                          : "rgba(255,255,255,0.18)"
+                      }
+                      strokeWidth={isHovered ? "1.3" : "0.7"}
                     />
+                    {/* Soft top rim light highlight */}
                     <ellipse
                       cx={p.cx - p.rx * 0.22}
-                      cy={p.cy - p.ry * 0.28}
-                      rx={p.rx * 0.42}
-                      ry={p.ry * 0.28}
+                      cy={p.cy - p.ry * 0.34}
+                      rx={p.rx * 0.4}
+                      ry={p.ry * 0.24}
                       fill="#ffffff"
-                      opacity={active ? 0.22 : 0.08}
+                      opacity={active ? 0.34 : 0.1}
                     />
-                  </g>
+                  </motion.g>
                 );
               })}
             </svg>
@@ -171,9 +226,10 @@ export function ZenPebblesCard({
               <p className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                 {dict.dailyBalance}
               </p>
-              <p className="font-heading tabular-nums text-4xl text-[var(--text-primary)]">
-                {overallPercent}%
-              </p>
+              <OdometerNumber
+                value={`${overallPercent}%`}
+                className="font-heading text-4xl text-[var(--text-primary)]"
+              />
             </div>
             <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-white/5 px-2.5 py-1 text-[11px] text-[var(--text-secondary)]">
               {totalDone} / {totalCount} done
@@ -202,12 +258,12 @@ export function ZenPebblesCard({
                     </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        width: `${pct}%`,
-                        backgroundColor: dim.color,
-                      }}
+                    <motion.div
+                      className="h-full rounded-full"
+                      initial={false}
+                      animate={{ width: `${pct}%` }}
+                      transition={SPATIAL_SPRING}
+                      style={{ backgroundColor: dim.color }}
                     />
                   </div>
                 </button>
@@ -216,6 +272,6 @@ export function ZenPebblesCard({
           </div>
         </div>
       </div>
-    </section>
+    </GlassCard>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   Check,
   Plus,
@@ -12,6 +13,7 @@ import { guessGroceryAisle } from "@/lib/assistant";
 import { formatToolbarDate, shiftDateKey } from "@/lib/date";
 import { formatItemCount } from "@/lib/formatters";
 import { inferAisle, splitMealIngredients } from "@/lib/mealIngredients";
+import { SPATIAL_SPRING, TACTILE_SPRING } from "@/lib/spatial/springs";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { GroceryAisle } from "@/types/planner";
@@ -21,6 +23,7 @@ const AISLES: GroceryAisle[] = ["Produce", "Dairy", "Pantry", "Other"];
 export function GroceriesMealsView() {
   const planner = useActivePlanner();
   const { runWithUndo } = useUndoToast();
+  const prefersReduced = useReducedMotion();
 
   const [itemName, setItemName] = useState("");
   const [itemQty, setItemQty] = useState("1");
@@ -97,18 +100,28 @@ export function GroceriesMealsView() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
       {/* Grocery Checklist */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-6">
+      <section className="obsidian-glass rounded-2xl p-4 md:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <ShoppingBasket className="h-5 w-5 text-[var(--accent-soft)]" />
-              <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-                Groceries Checklist
-              </h2>
+            <div className="flex items-center gap-2.5">
+              <motion.span
+                key={`basket-${checkedCount}`}
+                initial={prefersReduced ? false : { scale: 1.24, rotate: -6 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={TACTILE_SPRING}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/25 bg-gradient-to-br from-amber-400/20 to-white/5 shadow-[0_6px_16px_-6px_rgba(217,142,74,0.45)]"
+              >
+                <ShoppingBasket className="h-4.5 w-4.5 text-[var(--accent-soft)]" />
+              </motion.span>
+              <div>
+                <h2 className="font-heading text-2xl text-[var(--text-primary)]">
+                  Groceries Checklist
+                </h2>
+                <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
+                  {checkedCount} of {groceries.length} items in the basket ({pct}%)
+                </p>
+              </div>
             </div>
-            <p className="tabular-nums mt-0.5 text-xs text-[var(--text-muted)]">
-              {checkedCount} of {groceries.length} items in the basket ({pct}%)
-            </p>
           </div>
 
           {checkedCount > 0 && (
@@ -184,9 +197,11 @@ export function GroceriesMealsView() {
           {AISLES.map((aisle) => {
             const aisleItems = groceries.filter((g) => g.category === aisle);
             return (
-              <div
+              <motion.div
                 key={aisle}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-3.5"
+                whileHover={prefersReduced ? undefined : { y: -2 }}
+                transition={SPATIAL_SPRING}
+                className="rounded-xl border border-[var(--border-subtle)] border-t-white/15 bg-[var(--bg-input)]/90 p-3.5 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.55)]"
               >
                 <div className="mb-2.5 flex items-center justify-between text-xs">
                   <span className="font-semibold text-[var(--text-primary)]">
@@ -254,14 +269,14 @@ export function GroceriesMealsView() {
                     ))}
                   </ul>
                 )}
-              </div>
+              </motion.div>
             );
           })}
         </div>
       </section>
 
       {/* Weekly Meal Planner Matrix */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-6">
+      <section className="obsidian-glass rounded-2xl p-4 md:p-6">
         <div className="mb-4 flex items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
@@ -322,7 +337,9 @@ export function GroceriesMealsView() {
                 return (
                   <tr
                     key={dateKey}
-                    className={isSelected ? "bg-[var(--accent-primary)]/10" : ""}
+                    className={`transition-colors hover:bg-white/[0.04] ${
+                      isSelected ? "bg-[var(--accent-primary)]/10" : ""
+                    }`}
                   >
                     <td className="whitespace-nowrap py-2.5 pr-3 font-medium text-[var(--text-primary)]">
                       {formatToolbarDate(dateKey)}

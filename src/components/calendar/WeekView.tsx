@@ -1,13 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import { addDays, format, startOfWeek } from "date-fns";
+import { motion, useReducedMotion } from "motion/react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { parseLocalDateKey, toLocalDateKey } from "@/lib/date";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
 import { Task } from "@/types/planner";
 import {
   BacklogItem,
   DRAG_BACKLOG_MIME,
 } from "@/components/schedule/MilestonesBacklogDrawer";
+
+const DRAG_TASK_MIME = "application/x-flow-state-task";
 
 interface WeekViewProps {
   selectedDate: string;
@@ -16,6 +21,7 @@ interface WeekViewProps {
   onToggleTask: (id: string) => void;
   onDeleteTask: (id: string) => void;
   onQuickAdd: (date: string) => void;
+  onMoveTask?: (taskId: string, nextDate: string) => void;
   onDropBacklogItem?: (date: string, item: BacklogItem) => void;
 }
 
@@ -26,8 +32,12 @@ export function WeekView({
   onToggleTask,
   onDeleteTask,
   onQuickAdd,
+  onMoveTask,
   onDropBacklogItem,
 }: WeekViewProps) {
+  const prefersReduced = useReducedMotion();
+  const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+  const [hoverDayKey, setHoverDayKey] = useState<string | null>(null);
   const anchor = parseLocalDateKey(selectedDate);
   const monday = startOfWeek(anchor, { weekStartsOn: 1 });
   const days = Array.from({ length: 7 }, (_, i) => {
@@ -56,12 +66,28 @@ export function WeekView({
             .filter((t) => t.date === day.key)
             .sort((a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99"));
           const isToday = day.key === selectedDate;
+          const isDropTarget = hoverDayKey === day.key && dragTaskId !== null;
 
           return (
-            <div
+            <motion.div
               key={day.key}
-              onDragOver={(e) => e.preventDefault()}
+              layout={!prefersReduced}
+              transition={SPATIAL_SPRING}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (hoverDayKey !== day.key) setHoverDayKey(day.key);
+              }}
+              onDragLeave={() => {
+                if (hoverDayKey === day.key) setHoverDayKey(null);
+              }}
               onDrop={(e) => {
+                setHoverDayKey(null);
+                const movedTaskId = e.dataTransfer.getData(DRAG_TASK_MIME);
+                if (movedTaskId && onMoveTask) {
+                  onMoveTask(movedTaskId, day.key);
+                  setDragTaskId(null);
+                  return;
+                }
                 if (!onDropBacklogItem) return;
                 const raw = e.dataTransfer.getData(DRAG_BACKLOG_MIME);
                 if (!raw) return;
@@ -72,13 +98,15 @@ export function WeekView({
                   // Ignore invalid drop payload
                 }
               }}
-              className={`flex min-h-[140px] flex-col justify-between rounded-2xl border p-3 transition-colors md:min-h-[250px] ${
-                isToday
-                  ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/15"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-card)]"
+              className={`obsidian-glass flex min-h-[140px] min-w-0 flex-col justify-between rounded-2xl p-3 transition-all md:min-h-[250px] ${
+                isDropTarget
+                  ? "ring-2 ring-[var(--accent-soft)] shadow-[0_18px_36px_-10px_rgba(217,142,74,0.45)] -translate-y-1"
+                  : isToday
+                  ? "ring-1 ring-[var(--accent-soft)]/55 bg-[var(--accent-primary)]/18"
+                  : ""
               }`}
             >
-              <div>
+              <div className="min-w-0">
                 <button
                   type="button"
                   onClick={() => onSelectDate(day.key)}
@@ -92,26 +120,55 @@ export function WeekView({
                 </button>
 
                 <ul className="space-y-1.5">
-                  {dayTasks.map((t) => (
-                    <li key={t.id}>
-                      <button
-                        type="button"
-                        onClick={() => onToggleTask(t.id)}
-                        className={`w-full rounded-xl border px-2.5 py-2 text-left text-[11.5px] transition-colors ${
-                          t.completed
-                            ? "border-[var(--status-success)]/30 bg-[var(--status-success)]/10 text-[var(--text-muted)] line-through"
-                            : "border-white/10 bg-white/[0.06] text-[var(--text-primary)] hover:bg-white/10"
-                        }`}
-                      >
-                        {t.time && (
-                          <span className="tabular-nums block text-[10px] text-[var(--accent-soft)]">
-                            {t.time}
+                  {dayTasks.map((t) => {
+                    const isDragged = dragTaskId === t.id;
+                    const tooltip = `${t.time ? `${t.time} · ` : ""}${t.title}${
+                      t.category ? ` (${t.category})` : ""
+                    }`;
+                    return (
+                      <li key={t.id} className="min-w-0">
+                        <motion.button
+                          type="button"
+                          draggable
+                          layout={!prefersReduced}
+                          whileHover={
+                            prefersReduced ? undefined : { y: -2, scale: 1.02 }
+                          }
+                          whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                          transition={SPATIAL_SPRING}
+                          onDragStart={(e) => {
+                            const ev = e as unknown as React.DragEvent<HTMLButtonElement>;
+                            ev.dataTransfer?.setData(DRAG_TASK_MIME, t.id);
+                            setDragTaskId(t.id);
+                          }}
+                          onDragEnd={() => {
+                            setDragTaskId(null);
+                            setHoverDayKey(null);
+                          }}
+                          onClick={() => onToggleTask(t.id)}
+                          title={tooltip}
+                          className={`w-full min-w-0 whitespace-normal break-words rounded-xl border px-2.5 py-2 text-left text-[11.5px] leading-snug transition-shadow ${
+                            isDragged
+                              ? "rotate-2 scale-105 opacity-75 shadow-[0_18px_28px_rgba(0,0,0,0.55)]"
+                              : ""
+                          } ${
+                            t.completed
+                              ? "border-[var(--status-success)]/30 bg-[var(--status-success)]/12 text-[var(--text-muted)] line-through"
+                              : "border-white/12 border-t-white/20 bg-white/[0.06] text-[var(--text-primary)] hover:bg-white/12"
+                          }`}
+                        >
+                          {t.time && (
+                            <span className="tabular-nums block text-[10px] font-medium text-[var(--accent-soft)]">
+                              {t.time}
+                            </span>
+                          )}
+                          <span className="block break-words font-medium [overflow-wrap:anywhere]">
+                            {t.title}
                           </span>
-                        )}
-                        <span className="font-medium">{t.title}</span>
-                      </button>
-                    </li>
-                  ))}
+                        </motion.button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
 
@@ -123,7 +180,7 @@ export function WeekView({
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
-            </div>
+            </motion.div>
           );
         })}
       </div>

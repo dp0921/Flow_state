@@ -176,6 +176,94 @@ body {
   transition: background-color 0.35s ease, color 0.35s ease;
 }
 
+/* Circadian ambience tints synced smoothly over 1.8s with Day · Auto */
+:root {
+  --glass-bg: rgba(22, 32, 58, 0.72);
+  --glass-border-top: rgba(255, 255, 255, 0.16);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow:
+    0 14px 34px -14px rgba(2, 6, 23, 0.58),
+    0 2px 6px rgba(2, 6, 23, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --circadian-tint: radial-gradient(ellipse 80% 55% at 15% 0%, rgba(67, 98, 195, 0.16), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 88% 10%, rgba(124, 58, 237, 0.12), transparent 60%);
+}
+
+[data-theme="charcoal"] {
+  --glass-bg: rgba(40, 36, 33, 0.74);
+  --glass-border-top: rgba(243, 236, 226, 0.14);
+  --glass-border: rgba(243, 236, 226, 0.07);
+}
+
+[data-theme="forest"] {
+  --glass-bg: rgba(16, 36, 31, 0.74);
+  --glass-border-top: rgba(220, 252, 240, 0.15);
+  --glass-border: rgba(220, 252, 240, 0.07);
+}
+
+[data-theme="lavender"] {
+  --glass-bg: rgba(29, 23, 54, 0.74);
+  --glass-border-top: rgba(237, 233, 254, 0.16);
+  --glass-border: rgba(237, 233, 254, 0.08);
+}
+
+[data-theme="rose"] {
+  --glass-bg: rgba(35, 20, 33, 0.74);
+  --glass-border-top: rgba(252, 231, 243, 0.16);
+  --glass-border: rgba(252, 231, 243, 0.08);
+}
+
+[data-theme="paper"] {
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border-top: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(47, 42, 37, 0.11);
+  --glass-shadow:
+    0 10px 26px -12px rgba(47, 42, 37, 0.14),
+    0 2px 6px rgba(47, 42, 37, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --circadian-tint: radial-gradient(ellipse 75% 50% at 20% 0%, rgba(217, 142, 74, 0.11), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 85% 5%, rgba(141, 165, 133, 0.09), transparent 60%);
+}
+
+[data-circadian="sunrise"] {
+  --circadian-tint: radial-gradient(ellipse 80% 55% at 20% 0%, rgba(232, 138, 104, 0.2), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 85% 8%, rgba(217, 142, 74, 0.16), transparent 60%);
+}
+
+[data-circadian="day"] {
+  --circadian-tint: radial-gradient(ellipse 80% 55% at 22% 0%, rgba(96, 165, 216, 0.15), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 82% 8%, rgba(148, 163, 184, 0.1), transparent 60%);
+}
+
+[data-circadian="sunset"] {
+  --circadian-tint: radial-gradient(ellipse 80% 55% at 20% 0%, rgba(217, 107, 82, 0.2), transparent 65%),
+    radial-gradient(ellipse 65% 50% at 84% 12%, rgba(98, 53, 100, 0.22), transparent 60%);
+}
+
+[data-circadian="night"] {
+  --circadian-tint: radial-gradient(ellipse 80% 55% at 15% 0%, rgba(67, 98, 195, 0.16), transparent 65%),
+    radial-gradient(ellipse 65% 48% at 88% 10%, rgba(88, 60, 180, 0.16), transparent 62%);
+}
+
+/* Obsidian Glass surface material */
+.obsidian-glass {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  border-top-color: var(--glass-border-top);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Tactile fine-grain stationery texture for Journal */
+.stationery-surface {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
+    radial-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 0);
+  background-size: 18px 18px, 27px 27px;
+  background-position: 0 0, 9px 13px;
+}
+
 /* Ensure subtle translucent white chips on Paper Light remain readable against light surfaces */
 [data-theme="paper"] .bg-white\/5:not(.text-white):not([class*="bg-slate-"]) {
   background-color: rgba(47, 42, 37, 0.05);

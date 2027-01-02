@@ -125,6 +125,9 @@ export function CalendarView({ onQuickAddTask }: CalendarViewProps) {
             onToggleTask={planner.toggleTask}
             onDeleteTask={planner.deleteTask}
             onQuickAdd={onQuickAddTask}
+            onMoveTask={(taskId, nextDate) =>
+              planner.updateTask(taskId, { date: nextDate })
+            }
             onDropBacklogItem={(dateKey, item: BacklogItem) =>
               planner.addTask({
                 title: item.title,

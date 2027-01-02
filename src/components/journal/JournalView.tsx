@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Check, NotebookPen, Plus, Search, Trash2 } from "lucide-react";
 import { formatToolbarDate } from "@/lib/date";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { VirtualizedList } from "@/components/ui/VirtualizedList";
@@ -10,7 +12,9 @@ import { VirtualizedList } from "@/components/ui/VirtualizedList";
 export function JournalView() {
   const planner = useActivePlanner();
   const { runWithUndo } = useUndoToast();
+  const prefersReduced = useReducedMotion();
   const [mode, setMode] = useState<"journal" | "notebook">("journal");
+  const [focusTyping, setFocusTyping] = useState(false);
 
   // Daily journal state
   const currentEntry = planner.journalEntries.find(
@@ -114,7 +118,7 @@ export function JournalView() {
 
       {mode === "journal" ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-7">
+          <section className="obsidian-glass stationery-surface rounded-2xl p-4 transition-shadow duration-500 md:p-5 lg:col-span-7">
             <h2 className="font-heading mb-4 text-2xl text-[var(--text-primary)]">
               Daily journal
             </h2>
@@ -132,8 +136,10 @@ export function JournalView() {
                   rows={4}
                   placeholder="Write freely about your day..."
                   value={mindText}
+                  onFocus={() => setFocusTyping(true)}
+                  onBlur={() => setFocusTyping(false)}
                   onChange={(e) => setMindText(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] p-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)]/85 p-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-soft)] focus:outline-none"
                 />
               </div>
 
@@ -149,8 +155,10 @@ export function JournalView() {
                   rows={4}
                   placeholder="1. A quiet morning..."
                   value={gratitudeItems}
+                  onFocus={() => setFocusTyping(true)}
+                  onBlur={() => setFocusTyping(false)}
                   onChange={(e) => setGratitudeItems(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] p-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                  className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)]/85 p-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-soft)] focus:outline-none"
                 />
               </div>
 
@@ -175,7 +183,11 @@ export function JournalView() {
             </form>
           </section>
 
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-5">
+          <section
+            className={`obsidian-glass rounded-2xl p-4 transition-opacity duration-500 md:p-5 lg:col-span-5 ${
+              focusTyping ? "opacity-50" : "opacity-100"
+            }`}
+          >
             <h2 className="font-heading mb-4 text-2xl text-[var(--text-primary)]">
               Past entries
             </h2>
@@ -192,16 +204,25 @@ export function JournalView() {
                 threshold={100}
                 className="space-y-2.5"
                 getKey={(entry) => entry.date}
-                renderItem={(entry) => {
+                renderItem={(entry, idx) => {
                   const isSelected = entry.date === planner.selectedDate;
+                  const fanDeg =
+                    !prefersReduced && sortedEntries.length <= 100
+                      ? (idx % 3 - 1) * 1.1
+                      : 0;
                   return (
-                    <button
+                    <motion.button
                       type="button"
+                      whileHover={
+                        prefersReduced ? undefined : { y: -3, rotate: 0, scale: 1.015 }
+                      }
+                      transition={SPATIAL_SPRING}
+                      style={{ rotate: isSelected ? 0 : fanDeg }}
                       onClick={() => planner.setSelectedDate(entry.date)}
-                      className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+                      className={`w-full rounded-xl border p-3.5 text-left shadow-[0_8px_20px_-10px_rgba(0,0,0,0.45)] transition-colors ${
                         isSelected
-                          ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/15"
-                          : "border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/5"
+                          ? "border-[var(--accent-soft)]/55 bg-[var(--accent-primary)]/18"
+                          : "border-[var(--border-subtle)] border-t-white/15 bg-white/[0.04] hover:bg-white/8"
                       }`}
                     >
                       <p className="text-xs font-semibold text-[var(--text-primary)]">
@@ -210,7 +231,7 @@ export function JournalView() {
                       <p className="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
                         {entry.mindText || entry.gratitudeItems || "Empty entry"}
                       </p>
-                    </button>
+                    </motion.button>
                   );
                 }}
               />

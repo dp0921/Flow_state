@@ -2,11 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { NavRouteId, DEFAULT_DATE_ISO } from "@/config/app";
 import { useAssistantDrawerShortcut } from "@/hooks/useAssistantDrawer";
 import { guessCategory } from "@/lib/assistant";
 import { toLocalDateKey } from "@/lib/date";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
 import { useActiveYear } from "@/store/ActiveYearContext";
+import { CircadianProvider } from "@/store/CircadianContext";
 import { useCloudSync } from "@/store/CloudSyncContext";
 import { useActivePlanner, usePlannerMode } from "@/store/PlannerContext";
 import { UndoToastProvider } from "@/store/UndoToastContext";
@@ -235,9 +238,15 @@ export function AppShell() {
   };
 
   return (
-    <UndoToastProvider>
-      <div className="min-h-screen w-full p-0 md:p-4 lg:p-6">
-        <div className="mx-auto flex min-h-screen max-w-[1400px] overflow-hidden border-[var(--border-subtle)] bg-[var(--bg-app)] shadow-2xl md:min-h-[calc(100vh-3rem)] md:rounded-2xl md:border">
+    <MotionConfig reducedMotion="user">
+      <CircadianProvider>
+        <UndoToastProvider>
+          <div className="relative min-h-screen w-full p-0 md:p-4 lg:p-6">
+            <div
+              aria-hidden="true"
+              className="circadian-backdrop pointer-events-none fixed inset-0 z-0"
+            />
+            <div className="relative z-10 mx-auto flex min-h-screen max-w-[1400px] overflow-hidden border-[var(--border-subtle)] bg-[var(--bg-app)]/92 shadow-[0_32px_90px_-24px_rgba(2,6,23,0.75)] backdrop-blur-xl md:min-h-[calc(100vh-3rem)] md:rounded-2xl md:border">
           <Sidebar
             activeRoute={activeRoute}
             onSelectRoute={setActiveRoute}
@@ -288,7 +297,20 @@ export function AppShell() {
               </div>
             )}
 
-            <main className="flex-1 overflow-y-auto">{renderMainView()}</main>
+            <main className="relative flex-1 overflow-y-auto" style={{ perspective: 1200 }}>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeRoute}
+                  initial={{ opacity: 0, y: 12, scale: 0.992 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.992 }}
+                  transition={SPATIAL_SPRING}
+                  className="min-h-full"
+                >
+                  {renderMainView()}
+                </motion.div>
+              </AnimatePresence>
+            </main>
           </div>
         </div>
 
@@ -335,5 +357,7 @@ export function AppShell() {
         />
       </div>
     </UndoToastProvider>
+    </CircadianProvider>
+    </MotionConfig>
   );
 }

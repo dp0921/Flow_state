@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Check, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
+import { GlassCard } from "@/components/ui/SpatialPrimitives";
 import { useActiveYear } from "@/store/ActiveYearContext";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
@@ -28,6 +31,8 @@ export function GoalsView() {
   const planner = useActivePlanner();
   const { activeYear, setActiveYear } = useActiveYear();
   const { runWithUndo } = useUndoToast();
+  const prefersReduced = useReducedMotion();
+  const [burstMilestoneId, setBurstMilestoneId] = useState<string | null>(null);
 
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
@@ -177,22 +182,35 @@ export function GoalsView() {
                     </div>
                   </div>
 
-                  {/* Interactive Progress Range Slider */}
-                  <div className="mt-3">
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={goal.progress}
-                      aria-label={`Progress slider for ${goal.title}`}
-                      onChange={(e) =>
-                        planner.updateGoal(goal.id, {
-                          progress: Number(e.target.value),
-                        })
-                      }
-                      className="h-2 w-full cursor-pointer accent-[var(--status-success)]"
-                    />
+                  {/* 3D Metallic-Glass Progress Rail */}
+                  <div className="mt-3 space-y-2">
+                    <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-white/8 shadow-[inset_0_1px_3px_rgba(0,0,0,0.5)]">
+                      <motion.div
+                        className="absolute inset-y-0 left-0 rounded-full"
+                        initial={false}
+                        animate={{ width: `${goal.progress}%` }}
+                        transition={SPATIAL_SPRING}
+                        style={{
+                          background:
+                            "linear-gradient(90deg, rgba(16,185,129,0.75) 0%, #6ee7b7 75%, #fde047 100%)",
+                          boxShadow: "0 0 14px rgba(110,231,183,0.45)",
+                        }}
+                      />
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={goal.progress}
+                        aria-label={`Progress slider for ${goal.title}`}
+                        onChange={(e) =>
+                          planner.updateGoal(goal.id, {
+                            progress: Number(e.target.value),
+                          })
+                        }
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </div>
                   </div>
 
                   {goal.notes && (
@@ -210,19 +228,33 @@ export function GoalsView() {
                       >
                         <button
                           type="button"
-                          onClick={() =>
-                            planner.toggleGoalMilestone(goal.id, ms.id)
-                          }
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                          onClick={() => {
+                            if (!ms.completed) {
+                              setBurstMilestoneId(ms.id);
+                              window.setTimeout(() => setBurstMilestoneId(null), 650);
+                            }
+                            planner.toggleGoalMilestone(goal.id, ms.id);
+                          }}
+                          className="relative flex min-w-0 flex-1 items-center gap-2 text-left"
                         >
-                          <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                              ms.completed
-                                ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
-                                : "border-[var(--border-strong)]"
-                            }`}
-                          >
-                            {ms.completed && <Check className="h-2.5 w-2.5" />}
+                          <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                            {burstMilestoneId === ms.id && !prefersReduced && (
+                              <motion.span
+                                initial={{ scale: 0.7, opacity: 0.9 }}
+                                animate={{ scale: 2.3, opacity: 0 }}
+                                transition={{ duration: 0.55, ease: "easeOut" }}
+                                className="pointer-events-none absolute inset-0 rounded-full border border-emerald-300"
+                              />
+                            )}
+                            <span
+                              className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${
+                                ms.completed
+                                  ? "border-[var(--status-success)] bg-[var(--status-success)] text-white shadow-[0_0_8px_rgba(16,185,129,0.55)]"
+                                  : "border-[var(--border-strong)]"
+                              }`}
+                            >
+                              {ms.completed && <Check className="h-2.5 w-2.5" />}
+                            </span>
                           </span>
                           <span
                             className={`truncate ${
@@ -340,11 +372,21 @@ export function GoalsView() {
           ) : (
             <div className="grid auto-rows-[110px] grid-cols-1 gap-2.5 sm:grid-cols-2">
               {scopedVisionBoard.map((item) => (
-              <button
+              <GlassCard
                 key={item.id}
-                type="button"
+                as="div"
+                maxTilt={6}
+                glowRgb="253, 224, 71"
                 onClick={() => openVisionModal(item)}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/15 p-4 text-left transition-transform hover:-translate-y-0.5 ${spanClass(
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openVisionModal(item);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                className={`group cursor-pointer border-white/15 p-4 text-left ${spanClass(
                   item.span
                 )}`}
                 style={{
@@ -357,25 +399,27 @@ export function GoalsView() {
                     <img
                       src={item.imageUrl}
                       alt={item.title}
-                      className="absolute inset-0 h-full w-full object-cover opacity-75 transition-transform duration-300 group-hover:scale-105"
+                      className="pointer-events-none absolute -inset-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] object-cover opacity-75 transition-transform duration-500 group-hover:scale-105"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                    <div className="pointer-events-none absolute -inset-4 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
                   </>
                 )}
 
-                <div className="relative z-10 flex items-center justify-between">
-                  <span className="text-xl leading-none" aria-hidden="true">
-                    {item.emoji ?? "✨"}
-                  </span>
-                  <span className="tabular-nums rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-medium text-white/85">
-                    {item.year}
-                  </span>
-                </div>
+                <div className="relative z-10 flex h-full flex-col justify-between">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xl leading-none" aria-hidden="true">
+                      {item.emoji ?? "✨"}
+                    </span>
+                    <span className="tabular-nums rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-medium text-white/85">
+                      {item.year}
+                    </span>
+                  </div>
 
-                <p className="relative z-10 text-sm font-semibold leading-snug text-white">
-                  {item.title}
-                </p>
-              </button>
+                  <p className="text-sm font-semibold leading-snug text-white">
+                    {item.title}
+                  </p>
+                </div>
+              </GlassCard>
             ))}
           </div>
           )}

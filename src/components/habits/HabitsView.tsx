@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Archive, Check, Pill, Plus, RotateCcw, SunMoon, Trash2 } from "lucide-react";
 import { formatToolbarDate, shiftDateKey } from "@/lib/date";
 import { getDictionary } from "@/lib/i18n";
+import { SPATIAL_SPRING, TACTILE_SPRING } from "@/lib/spatial/springs";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { Habit } from "@/types/planner";
@@ -22,8 +24,10 @@ export function HabitsView() {
   const planner = useActivePlanner();
   const dict = getDictionary(planner.settings.language ?? "en");
   const { runWithUndo } = useUndoToast();
+  const prefersReduced = useReducedMotion();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  const [isometric, setIsometric] = useState(true);
 
   const [routineTitle, setRoutineTitle] = useState("");
   const [routinePeriod, setRoutinePeriod] = useState<"morning" | "evening">("morning");
@@ -95,26 +99,49 @@ export function HabitsView() {
                 {activeHabits.map((habit) => {
                   const done = completedIds.includes(habit.id);
                   return (
-                    <button
+                    <motion.button
                       key={habit.id}
                       type="button"
+                      whileHover={prefersReduced ? undefined : { y: -3, scale: 1.015 }}
+                      whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                      animate={
+                        prefersReduced
+                          ? undefined
+                          : { rotateY: done ? [0, 12, 0] : 0 }
+                      }
+                      transition={SPATIAL_SPRING}
                       onClick={() =>
                         planner.toggleHabitForDate(habit.id, planner.selectedDate)
                       }
                       aria-pressed={done}
-                      className="flex flex-col justify-between rounded-xl border border-white/10 p-3.5 text-left transition-transform active:scale-[0.98]"
-                      style={{ backgroundColor: `var(${habit.colorToken})` }}
+                      style={{
+                        backgroundColor: `var(${habit.colorToken})`,
+                        transformPerspective: 650,
+                        boxShadow: done
+                          ? "0 12px 24px -10px rgba(16,185,129,0.45), inset 0 1px 0 rgba(255,255,255,0.28)"
+                          : "0 8px 18px -10px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.16)",
+                      }}
+                      className="flex flex-col justify-between rounded-xl border border-white/15 border-t-white/25 p-3.5 text-left"
                     >
                       <div className="flex items-start justify-between">
-                        <HabitFlowerIcon
-                          colorToken={habit.colorToken}
-                          size={22}
-                          bloomed
-                        />
+                        <motion.span
+                          animate={
+                            prefersReduced
+                              ? undefined
+                              : { scale: done ? 1.18 : 0.92, rotate: done ? 12 : 0 }
+                          }
+                          transition={TACTILE_SPRING}
+                        >
+                          <HabitFlowerIcon
+                            colorToken={habit.colorToken}
+                            size={22}
+                            bloomed={done}
+                          />
+                        </motion.span>
                         <span
                           className={`flex h-4.5 w-4.5 items-center justify-center rounded-full border ${
                             done
-                              ? "border-[var(--status-success)] bg-[var(--status-success)] text-white"
+                              ? "border-[var(--status-success)] bg-[var(--status-success)] text-white shadow-[0_0_10px_rgba(16,185,129,0.6)]"
                               : "border-white/35 bg-transparent"
                           }`}
                         >
@@ -129,47 +156,89 @@ export function HabitsView() {
                           {habit.targetLabel}
                         </p>
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
             )}
           </section>
 
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5">
+          <section className="obsidian-glass rounded-2xl p-4 md:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-                {dict.habits.consistency}
-              </h2>
-              <span className="text-xs text-[var(--text-muted)]">
-                Daily habits · last 84 days
-              </span>
+              <div>
+                <h2 className="font-heading text-2xl text-[var(--text-primary)]">
+                  {dict.habits.consistency}
+                </h2>
+                <span className="text-xs text-[var(--text-muted)]">
+                  Daily habits · last 84 days
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsometric((prev) => !prev)}
+                aria-pressed={isometric}
+                className={`rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  isometric
+                    ? "border-[var(--accent-soft)]/50 bg-[var(--accent-primary)]/20 text-[var(--text-primary)]"
+                    : "border-[var(--border-subtle)] bg-white/5 text-[var(--text-muted)]"
+                }`}
+              >
+                {isometric ? "3D Isometric" : "Flat 2D"}
+              </button>
             </div>
 
-            {/* 12 columns x 7 rows (grid-flow-col) = 84 days */}
-            <div className="overflow-x-auto pb-1">
+            {/* 12 columns x 7 rows (grid-flow-col) = 84 days — Isometric 3D extruded tiles */}
+            <div
+              className="overflow-x-auto py-3"
+              style={
+                isometric && !prefersReduced
+                  ? { perspective: 760 }
+                  : undefined
+              }
+            >
               <div
-                className="grid grid-flow-col grid-rows-7 gap-1.5"
-                style={{ minWidth: 300 }}
+                className="mx-auto grid grid-flow-col grid-rows-7 gap-1.5 transition-transform duration-500"
+                style={{
+                  minWidth: 300,
+                  maxWidth: isometric ? 430 : undefined,
+                  transformStyle: "preserve-3d",
+                  transform:
+                    isometric && !prefersReduced
+                      ? "rotateX(46deg) rotateZ(-14deg) translateY(-6px)"
+                      : "none",
+                }}
                 role="grid"
                 aria-label="84-day habit consistency heatmap"
               >
-                {heatmapDays.map((day) => (
-                  <button
-                    key={day.dateKey}
-                    type="button"
-                    onClick={() => planner.setSelectedDate(day.dateKey)}
-                    title={`${formatToolbarDate(day.dateKey)}: ${day.doneCount}/${activeHabits.length} (${day.pct}%)`}
-                    aria-label={`${formatToolbarDate(day.dateKey)} ${day.pct}% completed`}
-                    className={`h-4 w-full min-w-[14px] rounded-[4px] border transition-colors ${getHeatmapTierStyle(
-                      day.pct
-                    )} ${
-                      day.dateKey === planner.selectedDate
-                        ? "ring-1 ring-[var(--accent-soft)]"
-                        : ""
-                    }`}
-                  />
-                ))}
+                {heatmapDays.map((day) => {
+                  const extrudePx =
+                    isometric && !prefersReduced
+                      ? Math.round((day.pct / 100) * 14)
+                      : 0;
+                  return (
+                    <button
+                      key={day.dateKey}
+                      type="button"
+                      onClick={() => planner.setSelectedDate(day.dateKey)}
+                      title={`${formatToolbarDate(day.dateKey)}: ${day.doneCount}/${activeHabits.length} (${day.pct}%)`}
+                      aria-label={`${formatToolbarDate(day.dateKey)} ${day.pct}% completed`}
+                      style={{
+                        transform: `translateZ(${extrudePx}px)`,
+                        boxShadow:
+                          extrudePx > 0
+                            ? `0 ${Math.max(2, Math.round(extrudePx * 0.45))}px 0 rgba(6,78,59,0.75)`
+                            : undefined,
+                      }}
+                      className={`h-4 w-full min-w-[14px] rounded-[4px] border transition-transform hover:scale-110 ${getHeatmapTierStyle(
+                        day.pct
+                      )} ${
+                        day.dateKey === planner.selectedDate
+                          ? "ring-2 ring-[var(--accent-soft)]"
+                          : ""
+                      }`}
+                    />
+                  );
+                })}
               </div>
             </div>
 

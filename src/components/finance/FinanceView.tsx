@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { format, subMonths } from "date-fns";
+import { motion } from "motion/react";
 import { Check, Download, Plus, Receipt, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { parseLocalDateKey } from "@/lib/date";
 import {
@@ -10,10 +11,12 @@ import {
   formatCurrency,
 } from "@/lib/finance";
 import { formatLocalizedMonthYear, formatLocalizedToolbarDate, getDictionary } from "@/lib/i18n";
+import { SPATIAL_SPRING } from "@/lib/spatial/springs";
 import { useActivePlanner } from "@/store/PlannerContext";
 import { useUndoToast } from "@/store/UndoToastContext";
 import { Transaction } from "@/types/planner";
 import { TransactionModal } from "@/components/finance/TransactionModal";
+import { GlassCard, OdometerNumber } from "@/components/ui/SpatialPrimitives";
 import { VirtualizedList } from "@/components/ui/VirtualizedList";
 
 export function FinanceView() {
@@ -132,25 +135,65 @@ export function FinanceView() {
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Monthly Summary & Budget */}
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-5">
-          <h2 className="font-heading text-2xl text-[var(--text-primary)]">
-            {monthLabel}
-          </h2>
+        {/* Left: Monthly Summary & 3D Budget Ring */}
+        <GlassCard className="p-4 md:p-5 lg:col-span-5">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="font-heading text-2xl text-[var(--text-primary)]">
+              {monthLabel}
+            </h2>
+            {/* 3D Translucent Budget Ring */}
+            <svg width="56" height="56" viewBox="0 0 56 56" aria-label={`Budget utilization ${utilizationPct}%`}>
+              <defs>
+                <linearGradient id="budget-ring-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor={overBudget ? "#fb7185" : "#34d399"} />
+                  <stop offset="100%" stopColor={overBudget ? "#e11d48" : "#38bdf8"} />
+                </linearGradient>
+              </defs>
+              <circle
+                cx="28"
+                cy="28"
+                r="22"
+                fill="none"
+                stroke="rgba(255,255,255,0.12)"
+                strokeWidth="5"
+              />
+              <motion.circle
+                cx="28"
+                cy="28"
+                r="22"
+                fill="none"
+                stroke="url(#budget-ring-grad)"
+                strokeWidth="5"
+                strokeLinecap="round"
+                transform="rotate(-90 28 28)"
+                strokeDasharray={2 * Math.PI * 22}
+                initial={false}
+                animate={{
+                  strokeDashoffset: 2 * Math.PI * 22 * (1 - utilizationPct / 100),
+                }}
+                transition={SPATIAL_SPRING}
+              />
+              <text
+                x="28"
+                y="32"
+                textAnchor="middle"
+                fill="currentColor"
+                fontSize="11"
+                fontWeight="700"
+                className="tabular-nums text-[var(--text-primary)]"
+              >
+                {utilizationPct}%
+              </text>
+            </svg>
+          </div>
 
           <dl className="mt-4 divide-y divide-[var(--border-subtle)] text-sm">
-            <div className="flex items-center justify-between py-3">
-              <dt className="text-[var(--text-secondary)]">Income</dt>
-              <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(baseSummary.income, sym)}
-              </dd>
-            </div>
             <div className="flex items-center justify-between py-3">
               <dt className="text-[var(--text-secondary)]">
                 {dict.finance.income}
               </dt>
-              <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(baseSummary.income, sym, language)}
+              <dd className="font-semibold text-[var(--text-primary)]">
+                <OdometerNumber value={formatCurrency(baseSummary.income, sym, language)} />
               </dd>
             </div>
             <div className="flex items-center justify-between py-3">
@@ -177,8 +220,8 @@ export function FinanceView() {
                     {prevMonthLabel}
                   </span>
                 )}
-                <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                  {formatCurrency(totalExpense, sym, language)}
+                <span className="font-semibold text-[var(--text-primary)]">
+                  <OdometerNumber value={formatCurrency(totalExpense, sym, language)} />
                 </span>
               </dd>
             </div>
@@ -186,8 +229,8 @@ export function FinanceView() {
               <dt className="text-[var(--text-secondary)]">
                 {dict.finance.savings}
               </dt>
-              <dd className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {formatCurrency(baseSummary.savings, sym, language)}
+              <dd className="font-semibold text-[var(--text-primary)]">
+                <OdometerNumber value={formatCurrency(baseSummary.savings, sym, language)} />
               </dd>
             </div>
           </dl>
@@ -212,12 +255,16 @@ export function FinanceView() {
               className="tabular-nums w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
             />
 
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  overBudget ? "bg-rose-400" : "bg-emerald-400"
+            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10 shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]">
+              <motion.div
+                className={`h-full rounded-full ${
+                  overBudget
+                    ? "bg-gradient-to-r from-rose-500 to-amber-400"
+                    : "bg-gradient-to-r from-emerald-500 to-cyan-300"
                 }`}
-                style={{ width: `${utilizationPct}%` }}
+                initial={false}
+                animate={{ width: `${utilizationPct}%` }}
+                transition={SPATIAL_SPRING}
               />
             </div>
 
@@ -230,7 +277,7 @@ export function FinanceView() {
               {overBudget ? dict.finance.overBudget : dict.finance.remaining}
             </p>
           </div>
-        </section>
+        </GlassCard>
 
         {/* Right: Transactions */}
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:p-5 lg:col-span-7">
